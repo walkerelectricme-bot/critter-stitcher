@@ -1600,10 +1600,12 @@ var CFG = {
   shareHost: 'https://walkerelectricme-bot.github.io/critter-stitcher/',   // live GitHub Pages URL (keep the trailing slash: links are shareHost + '#c=CODE'). The Stitchwire Games move is postponed to v1.3.0.
   codeWinFragments: 15, codeLossFragments: 3, codeWinPartChance: 0.15,  // rewarded wins also have a 15% Common DNA drop
   codeDailyCapPerCode: 3, codeDailyCapTotal: 10,              // rewarded code battles per day (Rival rematches count too)
-  bossLegendary: { gristle:true, stitch:true },               // v1.1.7: one-time Legendary DNA on the first boss win
+  bossLegendary: { gristle:true, stitch:true, marrow:true },               // v1.1.7: one-time Legendary DNA on the first boss win
   rewardLogCap: 30,                                          // v1.1.7: last N rewards kept in the save (groundwork for cloud save)
   // v1.1.8: Gene Stack (incubator mini game). Stitched strands -> stability (0..1) -> a small hatch rarity boost, never negative.
   geneStack: { fullAt: 10, rareMax: 0.03, legMax: 0.01 },
+  // v1.2.7 incubator boost: spliced hatches move this many points from Common to Rare odds, growing with lifetime splices.
+  incubatorBoost: { base: 5, steps: [ { at:20, pct:6.5 }, { at:25, pct:8 } ] },
   // v1.1.8: battle swipe trace. Clean = +1 damage and +10 accuracy; failed = -1 damage; ignored = normal. Off in Battle Code fights.
   swipe: { accBonus: 10, dmg: 1 },
   // v1.2.1 seasonal events: every event runs from eventDaysBefore days before its holiday to eventDaysAfter days after (local dates, inclusive)
@@ -1659,8 +1661,8 @@ function rarityBucket(parentRarities){
   if (rare === 1) return 'oneRare';
   return 'common';
 }
-function rollRarity(parentRarities, rng){
-  var odds = RARITY_ODDS[rarityBucket(parentRarities)], x = rng() * 100;
+function rollRarity(parentRarities, rng, oddsOverride){
+  var odds = oddsOverride || RARITY_ODDS[rarityBucket(parentRarities)], x = rng() * 100;
   if (x < odds[0]) return 'Common';
   if (x < odds[0] + odds[1]) return 'Rare';
   return 'Legendary';
@@ -1834,7 +1836,7 @@ function makeCritter(sources, rng, opts){
   opts = opts || {};
   var parts = { head:sources.head.family, torso:sources.torso.family, legs:sources.legs.family };
   var rarities = SLOTS.map(function(s){ return sources[s].rarity || 'Common'; });
-  var rarity = opts.forceRarity || rollRarity(rarities, rng);
+  var rarity = opts.forceRarity || rollRarity(rarities, rng, opts.odds);
   var c = {
     id: opts.id || ('c' + Math.floor(rng() * 1e9).toString(36)),
     parts: parts,
@@ -2114,6 +2116,13 @@ function resolveChoice(s, slot, ch){
   if (ch.type === 'critter') return null;   // removed in v1.1.3
   return null;
 }
+// v1.2.7: incubator rarity boost (percentage points moved from Common to Rare on a splice). 5% base, 6.5% at 20+ splices, 8% max at 25+.
+function incubatorBoost(s){
+  var B = CFG.incubatorBoost, n = (s && s.stats && s.stats.splices) || 0, pct = B.base, next = null;
+  B.steps.forEach(function(st){ if (n >= st.at) pct = st.pct; else if (!next) next = st; });
+  return { pct:pct, splices:n, next:next ? { at:next.at, pct:next.pct, left:next.at - n } : null, max:pct >= B.steps[B.steps.length - 1].pct };
+}
+function boostedOdds(odds, pct){ var b = Math.min(pct || 0, odds[0]); return [Math.round((odds[0] - b) * 10) / 10, Math.round((odds[1] + b) * 10) / 10, odds[2]]; }
 function splicePreview(s, choices){
   var src = {}, ok = true;
   SLOTS.forEach(function(sl){ src[sl] = resolveChoice(s, sl, choices[sl]); if (!src[sl]) ok = false; });
@@ -2122,7 +2131,7 @@ function splicePreview(s, choices){
   var bucket = rarityBucket(SLOTS.map(function(sl){ return src[sl].rarity; }));
   var fake = { parts:parts };
   return { sources:src, parts:parts, name:autoName(parts.head, parts.torso, parts.legs), range:statRange(parts, 'Common'),
-           odds:RARITY_ODDS[bucket], elements:elementsOf(fake), moves:movesFor(fake) };
+           odds:boostedOdds(RARITY_ODDS[bucket], incubatorBoost(s).pct), baseOdds:RARITY_ODDS[bucket], boost:incubatorBoost(s), elements:elementsOf(fake), moves:movesFor(fake) };
 }
 function startSplice(s, choices, rng, now){
   now = now || Date.now();
@@ -2136,7 +2145,7 @@ function startSplice(s, choices, rng, now){
   for (var k in need) if ((s.samples[k] || 0) < need[k]) return { ok:false, reason:'Not enough samples.' };
   for (k in need) for (var i = 0; i < need[k]; i++) takeSample(s, k);
   s.fragments -= CFG.spliceCost;
-  var c = makeCritter(pv.sources, rng, { now:now, kind:'splice' });
+  var c = makeCritter(pv.sources, rng, { now:now, kind:'splice', odds:pv.odds });
   var dur = timerSeconds(s, 'splice');
   s.incubators[idx] = { kind:'splice', critter:c, start:now, end:now + dur * 1000 };
   s.stats.splices++;
@@ -2272,7 +2281,7 @@ var ACHIEVEMENTS = [
   { id:'entries25',     name:'25 Pedia Entries',      blurb:'Make 25 different critters for the binder.',           reward:{ fragments:25 } },
   { id:'entries50',     name:'50 Pedia Entries',      blurb:'Make 50 different critters for the binder.',           reward:{ fragments:40, kits:1 } },
   { id:'entries100',    name:'100 Pedia Entries',     blurb:'Make 100 different critters for the binder.',          reward:{ fragments:75, kits:2 } },
-  { id:'ladderClear',   name:'Beat Every Challenger', blurb:'Defeat all 8 Challenger Ladder fighters.',           reward:{ fragments:50, kits:1 } },
+  { id:'ladderClear',   name:'Beat Every Challenger', blurb:'Defeat every Challenger Ladder fighter.',           reward:{ fragments:50, kits:1 } },
   { id:'bothBosses',    name:'Beat Both Bosses',      blurb:'Defeat Old Gristle and The Stitchmaster.',           reward:{ fragments:40, kits:1 } },
   { id:'firstLegendary',name:'First Legendary',       blurb:'Hatch or build a Legendary critter.',                reward:{ fragments:30, kits:1 } },
   { id:'firstRare',     name:'First Rare',            blurb:'Hatch or build a Rare critter.',                     reward:{ fragments:20 } },
@@ -2561,7 +2570,7 @@ function simulate(pc, ec, rng, opts){ // full auto battle, used by tests/balance
 }
 
 /* ---------- challenger ladder ---------- */
-// 8 challengers, 2 tiers of 4, a boss ends each tier. power = overall stat level incl. rarity (1.0 = a plain pure critter).
+// 12 challengers, 3 tiers of 4 (v1.2.7 adds tier 3), a boss ends each tier. power = overall stat level incl. rarity (1.0 = a plain pure critter).
 var CHALLENGERS = [
   { id:'moss',    name:'Moss Marlowe',     title:'The Swamp Keeper',  tier:1, boss:false, parts:['Retchedslime','Vilebloom','Retchedslime'],rarity:'Common',   power:0.80, ai:0.30, nick:'Bogsworth', frag:20, seed:12 },
   { id:'tess',    name:'Tess Tinker',      title:'Garage Gadgeteer',  tier:1, boss:false, parts:['Starfang','Pylophong','Starfang'],       rarity:'Common',    power:0.88, ai:0.45, nick:'Sprocket', frag:25, seed:11 },
@@ -2570,9 +2579,14 @@ var CHALLENGERS = [
   { id:'neve',    name:'Neve Frost',       title:'Glacier Runner',    tier:2, boss:false, parts:['Frostbite','Glimmerfin','Frostbite'],     rarity:'Common',    power:1.07, ai:0.65, nick:'Slushy', frag:35, seed:15 },
   { id:'volta',   name:'Doc Volta',        title:'Mad Coil Scientist',tier:2, boss:false, parts:['Pylophong','Pylophong','Starfang'],       rarity:'Rare',      power:1.10, ai:0.70, nick:'Unit 9', frag:40, seed:16 },
   { id:'wren',    name:'Hollow Wren',      title:'Graveyard Gardener',tier:2, boss:false, parts:['Skulldust','Shadowmaw','Vilebloom'],      rarity:'Rare',      power:1.12, ai:0.80, nick:'Mourncap', frag:45, seed:17 },
-  { id:'stitch',  name:'The Stitchmaster', title:'Keeper of the Lab', tier:2, boss:true,  parts:['Emberthorn','Zoraclaw','Starfang'],       rarity:'Legendary', power:1.14, ai:0.85, nick:'Patchwork Prime', frag:50, seed:18 }
+  { id:'stitch',  name:'The Stitchmaster', title:'Keeper of the Lab', tier:2, boss:true,  parts:['Emberthorn','Zoraclaw','Starfang'],       rarity:'Legendary', power:1.14, ai:0.85, nick:'Patchwork Prime', frag:50, seed:18 },
+  // v1.2.7 tier 3 (approved roster). New fighters go at the END so saved/shared ladder battles keep their index.
+  { id:'coral',   name:'Coral Quinn',      title:'Tide Pool Diver',   tier:3, boss:false, parts:['Glimmerfin','Pylophong','Glimmerfin'],   rarity:'Rare',      power:1.17, ai:0.82, nick:'Barnacle', frag:55, seed:19 },
+  { id:'brick',   name:'Brick Halloway',   title:'Junkyard Crusher',  tier:3, boss:false, parts:['Zoraclaw','Retchedslime','Shadowmaw'],   rarity:'Rare',      power:1.20, ai:0.85, nick:'Rustmouth', frag:60, seed:20 },
+  { id:'juniper', name:'Juniper Vex',      title:'Northern Lights Racer', tier:3, boss:false, parts:['Starfang','Frostbite','Starfang'],   rarity:'Rare',      power:1.22, ai:0.88, nick:'Glint', frag:65, seed:21 },
+  { id:'marrow',  name:'Mother Marrow',    title:'Queen of the Bone Orchard', tier:3, boss:true, parts:['Shadowmaw','Skulldust','Zoraclaw'], rarity:'Legendary', power:1.26, ai:0.92, nick:'Gravelgrin', frag:70, seed:22, trait:'Second Wind', special:'combo' }
 ];
-var DROP_CHANCE = { 1:0.25, 2:0.35 };   // rematch Pristine odds (doc 8.2); bosses always drop
+var DROP_CHANCE = { 1:0.25, 2:0.35, 3:0.45 };   // rematch Pristine odds (doc 8.2); bosses always drop
 // v1.2.5 seam for tiers 3 and 4: add the fighters to CHALLENGERS (tier N, boss last) and, if wanted, a DROP_CHANCE[N].
 // A tier without its own entry uses the highest tier that has one, so a new tier never shows "NaN% DNA".
 function dropChance(tier){
@@ -2593,6 +2607,9 @@ function presetCritter(ch, prefix){
   STAT_KEYS.forEach(function(k){ c.bumps[k] = 0; }); c.statScale = scale;   // ladder power is not a mutation, so it isn't capped
   refresh(c); c.nickname = ch.nick;
   if (ch.boss && c.traits.length === 0) c.traits.push(ch.trait || 'Thick Hide');
+  // v1.2.7: a roster entry can pin its trait (Mother Marrow = Second Wind only) and its special (secret combo, no unique move)
+  if (ch.trait && ch.tier >= 3) c.traits = [ch.trait];
+  if (ch.special === 'combo') { c.uniqueMove = null; refresh(c); c.nickname = ch.nick; }
   return c;
 }
 function ladderUnlocked(s, i){ return i === 0 || !!s.ladder.beaten[CHALLENGERS[i - 1].id]; }
@@ -2611,16 +2628,21 @@ function crateDef(id){ return CFG.crates.find(function(c){ return c.id === id; }
 function activeCrate(s){ return crateDef(s.activeCrate || 'starter'); }
 function unlockMet(s, u){ var c = CFG.crateUnlocks[u]; return !!(c && c.challenger && s.ladder && s.ladder.beaten[c.challenger]); }
 // v1.2.4: The Stitchmaster's name stays hidden until Old Gristle (the Tier 1 boss) is beaten.
+// v1.2.7: same rule for every later boss: a tier's boss stays '???' until the previous tier's boss is beaten.
+function prevBossId(ch){ var b = null; CHALLENGERS.forEach(function(x){ if (x.boss && x.tier === ch.tier - 1) b = x.id; }); return b; }
+function bossRevealed(s, ch){ var p = ch && ch.boss && prevBossId(ch); return !p || !!(s && s.ladder && s.ladder.beaten && s.ladder.beaten[p]); }
 function stitchmasterRevealed(s){ return !!(s && s.ladder && s.ladder.beaten && s.ladder.beaten.gristle); }
 function challengerPublicName(s, ch){
   if (!ch) return '';
   if (typeof ch === 'string') ch = CHALLENGERS.find(function(x){ return x.id === ch; }) || { id:ch, name:ch };
-  return (ch.id === 'stitch' && !stitchmasterRevealed(s)) ? '???' : ch.name;
+  return bossRevealed(s, ch) ? ch.name : '???';
 }
-function revealStitchmaster(s, text){
+var BOSS_NAME_RX = { stitch:/The Stitchmaster|Stitch Master/g, marrow:/Mother Marrow/g };
+function revealStitchmaster(s, text){   // (name kept for callers) hides every boss name the player hasn't earned yet
   if (text == null) return text;
-  if (stitchmasterRevealed(s)) return String(text);
-  return String(text).replace(/The Stitchmaster|Stitch Master/g, '???');
+  var out = String(text);
+  CHALLENGERS.forEach(function(ch){ if (BOSS_NAME_RX[ch.id] && !bossRevealed(s, ch)) out = out.replace(BOSS_NAME_RX[ch.id], '???'); });
+  return out;
 }
 function unlockText(s, u){ var c = CFG.crateUnlocks[u], ch = c && CHALLENGERS.find(function(x){ return x.id === c.challenger; }); return ch ? 'Beat ' + challengerPublicName(s, ch) + ' to unlock' : 'Locked'; }
 // highest level whose unlock is met; a stored level never goes down
@@ -2993,7 +3015,7 @@ return {
   skipTimer:skipTimer, hatch:hatch, findCritter:findCritter, mutateCritter:mutateCritter, mutationBonus:mutationBonus,
   grantTestDNA:grantTestDNA, discoveryCounts:discoveryCounts, discover:discover,
   pediaKey:pediaKey, parsePediaKey:parsePediaKey, pediaSprite:pediaSprite, logPedia:logPedia, backfillPedia:backfillPedia, pediaCounts:pediaCounts, ACHIEVEMENTS:ACHIEVEMENTS, achievementMet:achievementMet, checkAchievements:checkAchievements, claimHeldHatches:claimHeldHatches,
-  LEG_WORDS:LEG_WORDS, CHALLENGERS:CHALLENGERS, DROP_CHANCE:DROP_CHANCE, dropChance:dropChance, ladderTiers:ladderTiers,
+  LEG_WORDS:LEG_WORDS, CHALLENGERS:CHALLENGERS, DROP_CHANCE:DROP_CHANCE, dropChance:dropChance, ladderTiers:ladderTiers, bossRevealed:bossRevealed, incubatorBoost:incubatorBoost, boostedOdds:boostedOdds,
   maxHp:maxHp, currentHp:currentHp, isHealing:isHealing, isFainted:isFainted, canBattle:canBattle, healLeft:healLeft, healSkipCost:healSkipCost,
   setAfterBattleHp:setAfterBattleHp, skipHeal:skipHeal, finishHeal:finishHeal, dateKey:dateKey, dailyReady:dailyReady, claimDaily:claimDaily, claimStreak:claimStreak, streakInfo:streakInfo, newDeviceId:newDeviceId,
   UNIQUE_MOVES:UNIQUE_MOVES, TRAIT_NAMES:TRAIT_NAMES, makeSide:makeSide, pick:pick, rint:rint, openKit:openKit,
@@ -4065,7 +4087,7 @@ function updateBadges(){
   kb.classList.toggle('show', ko > 0); kb.innerHTML = ko ? '\uD83D\uDCA4 ' + ko + ' fainted &middot; Heal' : '';
   var ni = CS.nextChallenger(S), allKo = allFainted(now);
   var liveEv = CS.activeEvents(evNow())[0];
-  $('ladderTxt').textContent = allKo ? 'Everyone is resting \u00b7 Heal' : liveEv ? liveEv.ev.icon + ' ' + liveEv.ev.name + ' event live' : ni >= 0 ? 'Challenger ' + (ni + 1) + ' of 8' : 'Ladder complete';
+  $('ladderTxt').textContent = allKo ? 'Everyone is resting \u00b7 Heal' : liveEv ? liveEv.ev.icon + ' ' + liveEv.ev.name + ' event live' : ni >= 0 ? 'Challenger ' + (ni + 1) + ' of ' + CS.CHALLENGERS.length : 'Ladder complete';
   var bb = document.querySelector('.big.battle'); if (bb) bb.classList.toggle('resting', allKo);
 }
 function updateKits(){
@@ -4311,8 +4333,8 @@ function drawHabitat(t, dt){
   if (!hab.critters.length) { ctx.fillStyle = '#f3e3b0'; ctx.font = 'bold 7px system-ui'; ctx.textAlign = 'center'; ctx.fillText('Your critters will nest here', w / 2, L.y0 + 12); drawCrateFront(ctx, w, h, L, P); return; }
   hab.critters.slice().sort(function(a, b){ return b.lane - a.lane; }).forEach(function(hc){
     var sp = hc.spot, SC = sp.sc, BS = Math.round(BUF * SC), PD = CS.PAD * SC;
-    var ko = CS.isFainted(hc.c);
-    if (ko) hc.pause = 0.5;
+    var ko = CS.isFainted(hc.c), rest = ko || CS.isHealing(hc.c);   // v1.2.7: any critter still recovering lies down and naps
+    if (rest) { hc.pause = 0.5; hc.hop = 0; }
     if (hc.pause > 0) hc.pause -= dt; else {
       hc.x += hc.dir * hc.speed * (hc.speedK || 1) * dt;
       if (hc.x < hc.home - hc.range) { hc.x = hc.home - hc.range; hc.dir = 1; } if (hc.x > hc.home + hc.range) { hc.x = hc.home + hc.range; hc.dir = -1; }
@@ -4321,7 +4343,7 @@ function drawHabitat(t, dt){
     }
     if (hc.hop > 0) hc.hop = Math.max(0, hc.hop - dt * 2.2);
     var hy = Math.sin(hc.hop * Math.PI) * 16 * SC;
-    var walkBob = hc.pause > 0 ? 0 : (Math.floor((t + hc.seed) / 180) % 2);
+    var walkBob = (hc.pause > 0 || rest) ? 0 : (Math.floor((t + hc.seed) / 180) % 2);
     var frame = Math.floor((t + hc.seed) / 500) % 2;
     var y = sp.feet - BS + PD - hy - walkBob;
     ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.fillRect(Math.round(hc.x + 14 * SC), sp.feet - 1, Math.round(28 * SC), 2);
@@ -4329,10 +4351,18 @@ function drawHabitat(t, dt){
     var sq = hc.squish > 0 ? Math.sin(hc.squish * Math.PI) * 0.22 : 0;
     if (hc.squish > 0) hc.squish = Math.max(0, hc.squish - dt * 4);
     if (sq) { ctx.save(); var fx = Math.round(hc.x) + BS / 2, fy = Math.round(y) + BS - PD; ctx.translate(fx, fy); ctx.scale(1 + sq, 1 - sq); ctx.translate(-fx, -fy); }
-    drawSpriteTo(ctx, hc.c, Math.round(hc.x), Math.round(y), SC, t, { frame:ko ? 0 : frame, flip:hc.dir < 0, alpha:ko ? 0.55 : 1 });
+    if (rest) {   // v1.2.7: lying on its side (a quarter turn about its middle, dropped so it rests on the floor)
+      var rcx = Math.round(hc.x) + BS / 2, rcy = Math.round(y) + BS / 2, drop = Math.round(sp.feet - rcy - 24 * SC - SC);
+      ctx.save(); ctx.translate(rcx, rcy + drop); ctx.rotate(hc.dir < 0 ? -Math.PI / 2 : Math.PI / 2); ctx.translate(-rcx, -rcy);
+      drawSpriteTo(ctx, hc.c, Math.round(hc.x), Math.round(y), SC, t, { frame:0, flip:hc.dir < 0, alpha:ko ? 0.55 : 0.85 });
+      ctx.restore();
+      y = rcy + drop - 24 * SC;   // top of the lying body, for the z and the tag below
+    } else drawSpriteTo(ctx, hc.c, Math.round(hc.x), Math.round(y), SC, t, { frame:frame, flip:hc.dir < 0, alpha:1 });
     if (sq) ctx.restore();
-    if (ko) {   // v1.2.0: fainted = dimmed, a "zz" and a small red cross tag so it reads at a glance
-      ctx.fillStyle = '#e9d9a8'; ctx.font = 'bold 8px system-ui'; ctx.textAlign = 'center'; ctx.fillText('z', Math.round(hc.x + 40 * SC + Math.sin(t / 400) * 2), Math.round(y + 4 - (t / 60) % 8));
+    if (rest) {   // a small floating "z" while it recovers (v1.2.0 fainted look kept: dimmed + red cross tag)
+      ctx.fillStyle = '#e9d9a8'; ctx.font = 'bold 8px system-ui'; ctx.textAlign = 'center'; ctx.fillText('z', Math.round(hc.x + BS / 2 + 18 * SC + Math.sin(t / 400) * 2), Math.round(y - 2 - (t / 60) % 8));
+    }
+    if (ko) {   // v1.2.0: fainted = dimmed, a "z" and a small red cross tag so it reads at a glance
       var kx = Math.round(hc.x + 8 * SC), ky = Math.round(y + PD + 2);
       ctx.fillStyle = '#2a0d14'; ctx.fillRect(kx - 1, ky - 1, 9, 9); ctx.fillStyle = '#ff4d6d'; ctx.fillRect(kx, ky, 7, 7); ctx.fillStyle = '#fff'; ctx.fillRect(kx + 3, ky + 1, 1, 5); ctx.fillRect(kx + 1, ky + 3, 5, 1);
     }
@@ -4382,7 +4412,7 @@ function crateSpot(id){ // test hook: screen position of a critter in the crate
 /* ---------- info icons (v1.1.7): one small i per system instead of long text; it glows until tapped the first time ---------- */
 function infoText(k){
   var C = CS.CFG, P = C.blendPart;
-  var stitch = CS.challengerPublicName(S, 'stitch');
+  var stitch = CS.challengerPublicName(S, 'stitch'), marrow = CS.challengerPublicName(S, 'marrow');
   var T = {
     incubator:['Incubator', 'Pick a head, torso and legs right under the tube and the pod starts there. Three parts of <b>one family</b> grow a <b>pure critter</b> for free (tap a <b>Pure set</b> to fill one in); mixed parts <b>splice a hybrid</b>. One critter grows at a time. <b>Speed up</b> finishes it now for Fragments (cheaper as the timer runs down). While you wait you can play <b>Gene Stack</b> for a small rarity boost. DNA pods from friends wait in line until the incubator is free.'],
     genestack:['Gene Stack', 'Optional, one run per hatch. Stack DNA pieces in the pod: <b>swipe</b> left/right to move, <b>tap</b> to rotate, <b>press and hold</b> to drop fast (arrow keys + space on a keyboard). A full row stitches a strand; a row of one element is a <b>pure strand (x2)</b>. Strands fill the Stability meter, which adds up to <b>+' + Math.round(C.geneStack.rareMax * 100) + '% Rare</b> and <b>+' + Math.round(C.geneStack.legMax * 100) + '% Legendary</b> hatch odds. It never lowers your odds and never delays the hatch: the run ends when the incubator finishes or the stack tops out.'],
@@ -4391,7 +4421,7 @@ function infoText(k){
     mutator:['Mutator', 'Every mutation adds 1 Instability and the odds get worse: 75% good at first, 62% next, then a coin flip. From ' + C.glitchAt + ', glitches can appear. At ' + C.giftBlockAt + '+ a critter can\u2019t be gifted, its battle-code copies lose 5% stats per point, and the Blender pays 15% less per point. Each stat\u2019s total mutation bonus is capped at ' + (C.mutCapDown * 100) + '% to +' + (C.mutCapUp * 100) + '%. <b>Stabilize</b> removes 1 Instability for ' + C.stabilizeCost + ' Fragments.'],
     blender:['Blender', 'Turns DNA into Fragments. <b>Everything that goes in is destroyed.</b> Per part: Common ' + P.Common + ' &middot; Rare ' + P.Rare + ' &middot; Legendary ' + P.Legendary + '. Pure DNA &times;' + C.blendPure + ' (samples and single-family critters). &minus;' + pct(C.blendInstabilityCut) + ' per Instability point. Blending a critter also gives one random part back as DNA.'],
     crate:['Critter Crate', 'Your critters live here. Each <b>straw nest</b> is a free spot; <b>roped-off spots</b> are locked until you earn them (beat Old Gristle for 6, then ' + stitch + ' for 8). Tap a critter to open its details. Tap the crate\u2019s label to change its look: looks are earned rewards and never change your slots. If the crate is full, a hatch still finishes: recycle (blend) or rehome a critter to make room, or leave the new one in the incubator until a nest opens.'],
-    ladder:['Challenger Ladder', 'Beat 8 challengers in order. A first win pays Fragments, DNA and a Stitch Kit; rematches pay less. Bosses always drop DNA, and <b>Old Gristle</b> and <b>' + stitch + '</b> each give a one-time <span style="color:var(--legendary)">Legendary DNA</span> the first time you beat them.'],
+    ladder:['Challenger Ladder', 'Beat ' + CS.CHALLENGERS.length + ' challengers in order. A first win pays Fragments, DNA and a Stitch Kit; rematches pay less. Bosses always drop DNA, and <b>Old Gristle</b>, <b>' + marrow + '</b> and <b>' + stitch + '</b> each give a one-time <span style="color:var(--legendary)">Legendary DNA</span> the first time you beat them.'],
     multi:['Multiplayer', 'Your stats count every Battle Code fight: Battle Player, Rival rematches and scanned codes. Practice against your own critter doesn\u2019t count. Your trainer name shows on every code you share; older codes without a name show \u201cTrainer\u201d.'],
     invite:['Invite a friend', 'One link does both: it opens (and installs) Critter Stitcher and gives your friend a DNA pod to hatch after their starter. For brand-new players. They can also scan the QR with their phone camera. Send one of your critters with it if you like: you keep yours; they get a DNA copy (no Mutator buffs or Instability). Their thank-you code gets you a Stitch Kit.'],
     bplayer:['Battle Player', 'Show your critter\u2019s Battle Code, scan your friend\u2019s, and you each battle on your own phone. After you pick a critter, your QR stays on screen and a mini scanner starts underneath so you can scan theirs at the same time. Scanned critters are saved as Rivals. Battle Codes pay +' + C.codeWinFragments + ' Fragments per win, with a ' + Math.round(C.codeWinPartChance * 100) + '% chance of a DNA part, +' + C.codeLossFragments + ' per loss, up to ' + C.codeDailyCapPerCode + ' rewarded fights per code and ' + C.codeDailyCapTotal + ' a day.'],
@@ -4498,6 +4528,12 @@ function renderIncubator(body){
   renderSplicer(body.querySelector('#spliceBox'));
 }
 function pctTxt(x){ return (Math.round(x * 1000) / 10) + '%'; }
+// v1.2.7: incubator rarity boost, shown under the splice odds (already included in them)
+function boostLine(b){
+  if (!b) return '';
+  return '<div class="note inc-boost" style="font-size:11px;margin-top:2px">\uD83E\uDDEC Incubator boost: <b style="color:var(--rare)">+' + b.pct + '% Rare</b> (included)' +
+    (b.next ? ' &middot; ' + b.next.pct + '% at ' + b.next.at + ' splices (' + b.next.left + ' to go)' : ' &middot; max') + '</div>';
+}
 function stackLine(st){ if (!st) return ''; return '+' + pctTxt(st.rare) + ' Rare' + (st.leg >= 0.001 ? ' &middot; +' + pctTxt(st.leg) + ' Legendary' : '') + ' boost'; }
 function updateIncInfo(i){
   var box = $('incInfo' + i); if (!box) return;
@@ -4799,7 +4835,7 @@ function renderSplicer(body, queueMode){
   if (pv) {
     h += '<div class="pname">' + pv.name + '</div><div style="margin:6px 0;display:flex;gap:4px;flex-wrap:wrap">' + SLOTS.map(function(sl){ return elTag(pv.elements[sl]); }).join('') + '</div>' +
       '<div class="note" style="font-size:12px">Defense element: <b style="color:var(--ink)">' + pv.elements.defense + '</b></div>' +
-      '<div class="odds">Odds: Common ' + pv.odds[0] + '% &middot; <span style="color:var(--rare)">Rare ' + pv.odds[1] + '%</span> &middot; <span style="color:var(--legendary)">Legendary ' + pv.odds[2] + '%</span></div>';
+      '<div class="odds">Odds: Common ' + pv.odds[0] + '% &middot; <span style="color:var(--rare)">Rare ' + pv.odds[1] + '%</span> &middot; <span style="color:var(--legendary)">Legendary ' + pv.odds[2] + '%</span></div>' + boostLine(pv.boost);
   } else h += '<div class="pname" style="color:var(--dim)">Pick 3 parts</div><p class="note" style="margin-top:6px">Choose a head, torso, and legs from your DNA samples.</p>';
   h += '</div></div>';
   if (pv) {
@@ -5442,7 +5478,7 @@ function renderLadder(){
   if (!live) ladderTab = 'ladder';
   if (live && ladderTab === 'event') { renderEventTab(live); return; }
   var el = $('ladder'), goals = CS.slotGoals(S);
-  var h = ladderTabs(live) + '<h2>Challenger Ladder ' + infoBtn('ladder') + '</h2><div class="ladder-head"><div class="card"><b>' + S.ladder.wins + '</b><span class="note">wins</span></div><div class="card"><b>' + Object.keys(S.ladder.beaten).length + ' / 8</b><span class="note">beaten</span></div><div class="card"><b>' + S.slots + '</b><span class="note">crate slots</span></div></div>';
+  var h = ladderTabs(live) + '<h2>Challenger Ladder ' + infoBtn('ladder') + '</h2><div class="ladder-head"><div class="card"><b>' + S.ladder.wins + '</b><span class="note">wins</span></div><div class="card"><b>' + Object.keys(S.ladder.beaten).length + ' / ' + CS.CHALLENGERS.length + '</b><span class="note">beaten</span></div><div class="card"><b>' + S.slots + '</b><span class="note">crate slots</span></div></div>';
   var cinf = CS.crateInfo(S);
   h += '<div class="card" style="margin-bottom:10px"><div style="font-weight:900;font-size:13px;margin-bottom:2px">Bigger Critter Crate</div><div class="note" style="margin-bottom:4px">Your crate holds ' + cinf.slots + ' critters (max ' + cinf.max + ').</div>' + goals.map(function(g){ return '<div class="goal' + (g.done ? ' done' : '') + '">' + (g.done ? '\u2714' : '\uD83D\uDD12') + ' +' + g.add + ' slots: ' + esc(g.text) + '</div>'; }).join('') + '</div>';
   h += '<div id="chalList"></div>';
@@ -6640,12 +6676,14 @@ function renderSettings(){
     '<div class="row" style="justify-content:space-between;margin-top:12px"><div><b>Gene Stack</b> ' + infoBtn('genestack') + '<div class="note" style="font-size:12px">\u201cPlay while you wait\u201d in the Incubator.</div></div><button class="btn alt" id="sGene">' + (st.geneStack !== false ? 'On' : 'Off') + '</button></div>' +
     '<div class="row" style="justify-content:space-between;margin-top:12px"><div><b>Battle speed</b><div class="note" style="font-size:12px">Also on the battle screen.</div></div><button class="btn alt" id="sSpeed">' + (st.battleSpeed === 2 ? '2x' : '1x') + '</button></div>' +
     '<div class="row" style="justify-content:space-between;margin-top:12px"><div><b>Vibration</b><div class="note" style="font-size:12px">Short buzzes for traces, wins, kits and mutations.</div></div><button class="btn alt" id="sVib">' + (st.vibrate !== false ? 'On' : 'Off') + '</button></div>' +
+    '<div class="row" style="justify-content:space-between;margin-top:12px"><div><b>Landscape</b><div class="note" style="font-size:12px" id="sLandNote">' + landscapeNote() + '</div></div><button class="btn alt" id="sLand">' + (landscapeOn() ? 'On' : 'Off') + '</button></div>' +
     '</div><h3>Backup</h3><div class="card"><p class="note">Copy your save code somewhere safe, or paste one to restore a save.</p><div class="row" style="margin-top:10px"><button class="btn alt" id="sExp" style="flex:1">Copy save code</button><button class="btn alt" id="sImp" style="flex:1">Paste save code</button></div></div>';
   h += '<h3>Help</h3><div class="card"><p class="note">Send a bug or an idea to Stitchwire Games. Nothing goes out until you hit send in your mail app.</p><button class="btn alt block" id="sFeedback" style="margin-top:10px">Feedback / Bug Fix</button></div>';
   h += '<h3>Danger zone</h3><button class="btn warn block" id="sReset">Start over</button><p class="note" style="margin-top:14px;font-size:11px;text-align:center">Critter Stitcher <span class="by-sw">by ' + CS.CFG.studio + '</span> &middot; <span id="sVer">' + verLabel() + '</span> &middot; save v' + S.v + '</p>';
   el.innerHTML = h;
   $('sSwipe').onclick = function(){ S.settings.swipe = S.settings.swipe === false; save(); sfx.tap(); renderSettings(); };
   $('sGene').onclick = function(){ S.settings.geneStack = S.settings.geneStack === false; save(); sfx.tap(); renderSettings(); };
+  $('sLand').onclick = function(){ S.settings.landscape = !landscapeOn(); save(); sfx.tap(); applyLandscape(true).then(function(){ if (current === 'settings') renderSettings(); }); renderSettings(); };
   $('sVib').onclick = function(){ S.settings.vibrate = S.settings.vibrate === false; save(); sfx.tap(); haptic('tap'); renderSettings(); };
   $('sSpeed').onclick = function(){ S.settings.battleSpeed = S.settings.battleSpeed === 2 ? 1 : 2; save(); sfx.tap(); renderSettings(); };
   $('sSound').onclick = function(){ S.settings.sound = !S.settings.sound; save(); applyVolumes(); renderSettings(); };
@@ -7043,11 +7081,60 @@ function setupInstallBanner(){
   updateInstallBanner();
 }
 
+/* ---------- v1.2.7 Settings > Landscape ----------
+   Off by default. On Android/Chrome it locks the screen to landscape with screen.orientation.lock(): straight away
+   when the game is installed or already fullscreen, otherwise it asks for fullscreen on a tap first. Where locking
+   isn't possible (iPhone/iPad Safari, desktop, or the browser says no) it shows a small "turn your device" prompt and
+   the 1.2.6 wide layout takes over once the phone is sideways. Stored as S.settings.landscape (additive; save stays v11). */
+var land = { mode:'off', weFullscreen:false, lastPrompt:0, armed:false };
+function landscapeOn(){ return !!(S.settings && S.settings.landscape === true); }
+function canLockOrientation(){ return !!(window.screen && screen.orientation && typeof screen.orientation.lock === 'function'); }
+function isPortraitNow(){ try { return window.matchMedia ? matchMedia('(orientation: portrait)').matches : innerHeight > innerWidth; } catch (e) { return false; } }
+function inFullscreen(){ return !!(document.fullscreenElement || document.webkitFullscreenElement); }
+function turnDevicePrompt(force){
+  var now = Date.now(); if (!force && now - land.lastPrompt < 60000) return false;
+  if (!isPortraitNow()) return false;
+  land.lastPrompt = now; toast('\u21BB Turn your device sideways for landscape'); return true;
+}
+function landFallback(){ land.mode = 'prompt'; turnDevicePrompt(); return land.mode; }
+function tryLock(){ return screen.orientation.lock('landscape').then(function(){ land.mode = 'locked'; return 'locked'; }); }
+// fromTap: we're inside a user tap, so fullscreen may be requested. Returns a Promise of the mode it ended in.
+function applyLandscape(fromTap){
+  if (!landscapeOn()) {
+    if (land.mode === 'locked') { try { screen.orientation.unlock(); } catch (e) {} }
+    if (land.weFullscreen && inFullscreen()) { try { (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch (e) {} }
+    land.mode = 'off'; land.weFullscreen = false; return Promise.resolve('off');
+  }
+  if (!canLockOrientation()) return Promise.resolve(landFallback());
+  var direct = isAppInstalled() || inFullscreen();
+  return (direct ? tryLock() : Promise.reject(new Error('needs fullscreen'))).catch(function(){
+    var el = document.documentElement, rf = el.requestFullscreen || el.webkitRequestFullscreen;
+    if (!fromTap || !rf || inFullscreen()) { armLandscapeTap(); return landFallback(); }
+    return Promise.resolve(rf.call(el, { navigationUI:'hide' })).then(function(){ land.weFullscreen = true; return tryLock(); })
+      .catch(function(){ return landFallback(); });
+  });
+}
+// after a launch with the setting on, the first tap gets one chance to go fullscreen + lock (browsers need a tap for that)
+function armLandscapeTap(){
+  if (land.armed) return; land.armed = true;
+  var h = function(){ document.removeEventListener('pointerup', h, true); land.armed = false; if (landscapeOn() && land.mode !== 'locked') applyLandscape(true); };
+  document.addEventListener('pointerup', h, true);
+}
+function setupLandscape(){
+  try { if (window.matchMedia) { var mq = matchMedia('(orientation: portrait)'), fn = function(){ if (landscapeOn() && land.mode === 'prompt') turnDevicePrompt(); };
+    if (mq.addEventListener) mq.addEventListener('change', fn); else if (mq.addListener) mq.addListener(fn); } } catch (e) {}
+  if (landscapeOn()) applyLandscape(false);
+}
+function landscapeNote(){
+  if (!landscapeOn()) return 'Keep the game sideways. Off: it turns with your phone.';
+  if (land.mode === 'locked') return 'Locked sideways.';
+  return canLockOrientation() ? 'Tap anywhere to go fullscreen and lock sideways.' : 'This browser can\u2019t lock it, so just turn your device sideways.';
+}
 /* ---------- version + updates (installed PWA) ---------- */
 // The page checks version.json (never cached) on launch and whenever the app comes back to the front. If a newer build
 // is live it reloads once, unless a battle or dialog is open; then it shows a tap-to-reload bar. A sessionStorage flag
 // makes sure it never auto-reloads twice for the same build, so a stale copy can't cause a reload loop.
-var APP_VERSION = '1.2.6', APP_BUILD = '9aa463eb30';
+var APP_VERSION = '1.2.7', APP_BUILD = '8e5fce3ef2';
 function verLabel(){ return 'v' + APP_VERSION + ' \u00b7 build ' + APP_BUILD; }
 var upd = { reg:null, hadController:false, pending:null, timer:null, go:null };
 function updateSafeNow(){ return !S.activeBattle && current !== 'battle' && !rv && !$('blendAnim') && !$('modal').classList.contains('on'); }
@@ -7091,11 +7178,12 @@ try { window.history.replaceState({ csRoot:1 }, ''); } catch (e) {}
 armBackTrap();
 setupUpdates();
 setupInstallBanner();
+setupLandscape();
 requestAnimationFrame(loop);
 // hooks for automated screenshots/tests
 window.CSApp = { openMovedCard:openMovedCard, moveMySave:moveMySave, handleMove:handleMove, openPasteSave:openPasteSave, openCopyCode:openCopyCode, openFeedback:openFeedback, get onOldSite(){ return onOldSite; }, lastMoveUrl:null, lastMailto:null, get state(){ return S; }, set state(v){ S = v; }, save:save, go:go, boot:boot, startReveal:startReveal,
   freezeReveal:function(ms){ if (rv) { rv.freezeAt = ms; if (ms >= rv.tl.out) { rv.phase = 'out'; revealFlash(); } if (ms >= rv.tl.card) { rv.phase = 'card'; showRevealCard(); } } }, hatchTimeline:function(r, rm){ return hatchTimeline({ rarity:r }, !!rm); },
-  registerScreen:registerScreen, startBattle:startBattle, openPick:openPick, openKits:openKits, get battle(){ return B; },
+  registerScreen:registerScreen, applyLandscape:applyLandscape, get landscape(){ return { on:landscapeOn(), mode:land.mode, weFullscreen:land.weFullscreen, canLock:canLockOrientation() }; }, startBattle:startBattle, openPick:openPick, openKits:openKits, get battle(){ return B; },
   startFight:startFight, openPickCode:openPickCode, openPickEvent:openPickEvent, setEventDate:function(v){ var r = setEventDate(v); if (current === 'ladder') renderLadder(); if (current === 'home') updateBadges(); return r; }, evNow:evNow, setLadderTab:function(t){ ladderTab = t; }, handleCode:handleCode, openShare:openShare, openStreak:openStreak, openGift:openGift, drawQR:drawQR,
   get music(){ return { unlocked:music.unlocked, cur:music.cur, missing:Object.keys(music.missing), found:music.found, visit:music.visit, done:music.done, seq:music.seq, gen:music.gen, loop:!!(music.src && music.src.loop) }; }, endMusic:endMusic, get scanEngine(){ return scan.engine; },
   setSplice:function(sel){ spliceSel = sel; labTab = 'incubator'; spliceJump = true; }, setLabTab:function(t){ labTab = t; }, openDetail:function(id){ detailId = id; go('detail'); }, crateSpot:crateSpot, freezeCrate:function(on, spread){ hab.critters.forEach(function(h){ h.pause = on ? 1e9 : 0; if (spread) h.x = h.home; }); },
