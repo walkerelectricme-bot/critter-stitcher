@@ -699,6 +699,68 @@ header .back svg{width:18px;height:18px}
 #app.instb-on main .screen{padding-top:calc(14px + var(--instb-h, 0px))}
 #app.instb-on #home{padding-top:var(--instb-h, 0px)}
 @media (prefers-reduced-motion:reduce){.instb.on{animation:none}}
+/* ===== v1.2.6 responsive layout: laptops, tablets and phone landscape =====
+   Loaded after style.css. Everything below sits inside media queries, so a phone held upright (narrower than 768px
+   and not a short landscape screen) gets exactly the 1.2.5 layout. Layout follows the window's width and orientation
+   only (no device sniffing). Wide = 768px or more, or a phone on its side (landscape, at most 500px tall). */
+@media (min-width:768px), (orientation:landscape) and (min-width:600px) and (max-height:500px) {
+  #app{max-width:1180px}
+  /* scrolling screens: content stays a comfortable width, centered */
+  main .screen{padding-left:max(18px, calc((100% - 880px) / 2));padding-right:max(18px, calc((100% - 880px) / 2))}
+  #settings.on,#multi.on,#share.on,#log.on{padding-left:max(18px, calc((100% - 680px) / 2));padding-right:max(18px, calc((100% - 680px) / 2))}
+
+  /* Home: menu + tips in a side panel, the Critter Crate (your critters) gets the big main area */
+  #home.on{display:grid;grid-template-columns:minmax(300px, 380px) minmax(0, 1fr);grid-template-rows:minmax(0, 1fr) auto;padding:0}
+  #home .home-top{grid-column:1;grid-row:1;overflow-y:auto;padding:12px 14px 12px max(14px, env(safe-area-inset-left, 0px))}
+  #home #habWrap{grid-column:2;grid-row:1;min-height:0;max-height:none;margin:16px max(12px, env(safe-area-inset-right, 0px)) 10px 6px}
+  #home .ver-foot{grid-column:1 / -1;grid-row:2;margin:0 0 6px}
+
+  /* Ladder + Pick a fighter: two columns of fighters */
+  #chalList,#pkList{display:grid;grid-template-columns:1fr 1fr;column-gap:10px;align-items:start}
+  #chalList > h3{grid-column:1 / -1}
+  #pkList > .crow{margin-bottom:8px}
+
+  /* Critter details: the critter stays in view on the left, its stats scroll on the right */
+  #detail.on{display:grid;grid-template-columns:minmax(260px, 340px) minmax(0, 1fr);column-gap:18px;align-content:start}
+  #detail.on > *{grid-column:2}
+  #detail.on > .detail-hero{grid-column:1;grid-row:1 / span 60;align-self:start;position:sticky;top:0}
+  #detail.on > .detail-hero canvas{width:100%;max-width:300px;height:auto;aspect-ratio:1}
+  #detail.on > :nth-child(2){margin-top:0}
+}
+
+/* Battle in a wide, landscape window: the arena fills the left (as big as the height allows), and both fighters'
+   bars, the battle log and all four attacks sit in a panel on the right, so nothing is ever below the fold. */
+@media (min-width:768px) and (orientation:landscape), (orientation:landscape) and (min-width:600px) and (max-height:500px) {
+  #battle.on{display:grid;grid-template-columns:minmax(0, 1fr) minmax(300px, 400px);grid-template-rows:auto auto auto minmax(0, 1fr);align-content:start}
+  #battle .bt-arena{grid-column:1;grid-row:1 / span 4;align-self:center;justify-self:center;
+    width:min(100%, calc((100vh - 64px) * 206 / 170));width:min(100%, calc((100dvh - 64px) * 206 / 170))}
+  #battle #btEnemy{grid-column:2;grid-row:1;border-left:1px solid var(--line)}
+  #battle #btMe{grid-column:2;grid-row:2;border-top:0;border-bottom:1px solid var(--line);border-left:1px solid var(--line)}
+  #battle .bt-log{grid-column:2;grid-row:3;border-left:1px solid var(--line)}
+  #battle .bt-moves{grid-column:2;grid-row:4;overflow-y:auto;min-height:0;padding-bottom:max(12px, env(safe-area-inset-bottom, 0px));border-left:1px solid var(--line)}
+}
+/* Battle in a wide window held upright (tablet portrait): same stack as a phone, arena sized so the attacks still fit. */
+@media (min-width:768px) and (orientation:portrait) {
+  #battle .bt-arena{width:min(100%, calc((100vh - 400px) * 206 / 170));width:min(100%, calc((100dvh - 400px) * 206 / 170));margin:0 auto}
+}
+/* Wide window held upright (tablet portrait): Home stays stacked like a phone, but the menu is centered and the
+   crate grows into all the room below it. */
+@media (min-width:768px) and (orientation:portrait) {
+  #home.on{display:flex;flex-direction:column}
+  #home .home-top{padding-left:max(14px, calc((100% - 640px) / 2));padding-right:max(14px, calc((100% - 640px) / 2))}
+  #home #habWrap{flex:1 0 300px;max-height:none;margin:8px 14px 10px}
+}
+/* Short landscape phones: slightly shorter attack buttons so all four fit next to the arena. */
+@media (orientation:landscape) and (max-height:500px) {
+  #battle .mv{min-height:60px;padding:6px 8px}
+  #battle .bt-bar{padding:6px 10px}
+  #battle .bt-log{min-height:36px;padding:6px 10px;font-size:13px}
+}
+/* Mouse or trackpad: gentle hover feedback (touch screens never see it). */
+@media (hover:hover) and (pointer:fine) {
+  .big:hover,.btn:hover,.mv:hover,.chal:hover,.crow:hover{filter:brightness(1.12)}
+  .btn[disabled]:hover,.mv[disabled]:hover{filter:none}
+}
 </style>
 </head>
 <body>
@@ -1411,6 +1473,8 @@ legs: [
 };
 /* ===== Critter Stitcher: game engine (pure logic, no DOM) =====
    Runs in the browser and in node (tests). All randomness goes through an rng() so tests can seed it. */
+/* v1.2.5: the engine is split across src/engine/NN-*.js, concatenated in name order into ONE closure
+   (opened here, closed in 07-render-exports.js, which also lists everything exported on CS). */
 var CS = (function(){
 'use strict';
 var SAVE_KEY = 'critterStitcher.save';
@@ -2509,6 +2573,14 @@ var CHALLENGERS = [
   { id:'stitch',  name:'The Stitchmaster', title:'Keeper of the Lab', tier:2, boss:true,  parts:['Emberthorn','Zoraclaw','Starfang'],       rarity:'Legendary', power:1.14, ai:0.85, nick:'Patchwork Prime', frag:50, seed:18 }
 ];
 var DROP_CHANCE = { 1:0.25, 2:0.35 };   // rematch Pristine odds (doc 8.2); bosses always drop
+// v1.2.5 seam for tiers 3 and 4: add the fighters to CHALLENGERS (tier N, boss last) and, if wanted, a DROP_CHANCE[N].
+// A tier without its own entry uses the highest tier that has one, so a new tier never shows "NaN% DNA".
+function dropChance(tier){
+  if (DROP_CHANCE[tier] != null) return DROP_CHANCE[tier];
+  var best = 0; for (var k in DROP_CHANCE) if (+k <= tier && +k > best) best = +k;
+  return best ? DROP_CHANCE[best] : DROP_CHANCE[1];
+}
+function ladderTiers(){ var t = []; CHALLENGERS.forEach(function(ch){ if (t.indexOf(ch.tier) < 0) t.push(ch.tier); }); return t; }
 function challengerCritter(i){ return presetCritter(CHALLENGERS[i], 'ch_'); }
 // A fixed preset fighter (ladder challengers, v1.2.1 event bosses and event critters): same seed, same critter, every time.
 function presetCritter(ch, prefix){
@@ -2648,7 +2720,7 @@ function finishLadderBattle(s, i, critterId, b, rng, now){
   if (won) {
     s.ladder.wins++;
     out.fragments = first ? ch.frag : Math.round(ch.frag * CFG.rematchFragmentShare);
-    var drop = first || ch.boss || rng() < DROP_CHANCE[ch.tier];
+    var drop = first || ch.boss || rng() < dropChance(ch.tier);
     var ec = (b.e && b.e.c) || challengerCritter(i), rew = { fragments:out.fragments, kits:first ? 1 : 0, samples:[] };
     if (drop) { var sl = pickDropSlot(s, ec, rng), rar = first ? ch.rarity : 'Common'; rew.samples.push({ family:ec.parts[sl], slot:sl, rarity:rar, award:true }); }
     // v1.1.7: each boss gives ONE extra Legendary DNA the first time you beat it (flag in s.bossRewards, never repeats)
@@ -2921,7 +2993,7 @@ return {
   skipTimer:skipTimer, hatch:hatch, findCritter:findCritter, mutateCritter:mutateCritter, mutationBonus:mutationBonus,
   grantTestDNA:grantTestDNA, discoveryCounts:discoveryCounts, discover:discover,
   pediaKey:pediaKey, parsePediaKey:parsePediaKey, pediaSprite:pediaSprite, logPedia:logPedia, backfillPedia:backfillPedia, pediaCounts:pediaCounts, ACHIEVEMENTS:ACHIEVEMENTS, achievementMet:achievementMet, checkAchievements:checkAchievements, claimHeldHatches:claimHeldHatches,
-  LEG_WORDS:LEG_WORDS, CHALLENGERS:CHALLENGERS, DROP_CHANCE:DROP_CHANCE,
+  LEG_WORDS:LEG_WORDS, CHALLENGERS:CHALLENGERS, DROP_CHANCE:DROP_CHANCE, dropChance:dropChance, ladderTiers:ladderTiers,
   maxHp:maxHp, currentHp:currentHp, isHealing:isHealing, isFainted:isFainted, canBattle:canBattle, healLeft:healLeft, healSkipCost:healSkipCost,
   setAfterBattleHp:setAfterBattleHp, skipHeal:skipHeal, finishHeal:finishHeal, dateKey:dateKey, dailyReady:dailyReady, claimDaily:claimDaily, claimStreak:claimStreak, streakInfo:streakInfo, newDeviceId:newDeviceId,
   UNIQUE_MOVES:UNIQUE_MOVES, TRAIT_NAMES:TRAIT_NAMES, makeSide:makeSide, pick:pick, rint:rint, openKit:openKit,
@@ -3607,6 +3679,8 @@ Object.assign(CS, { MOVE_KEYS:MOVE_KEYS, isOldHost:isOldHost, crc32:crc32, infla
 </script>
 <script id="cs-ui">
 /* ===== Critter Stitcher: UI ===== */
+/* v1.2.5: the UI is split across src/ui/NN-*.js, concatenated in name order by assemble.sh into ONE closure
+   (opened here, closed in 14-version-updates-exports.js). Keep the order: later files use vars set up by earlier ones. */
 (function(){
 'use strict';
 var $ = function(id){ return document.getElementById(id); };
@@ -3809,21 +3883,16 @@ window.addEventListener('popstate', function(){
   if (backTrap.exitAt && now - backTrap.exitAt < 2000) { try { window.history.back(); } catch (e) {} return; }
   backTrap.exitAt = now; toast('Press Back again to close Critter Stitcher', 1800); armBackTrap();
 });
+// v1.2.5: one table of screen renderers. A new screen (e.g. the 1.3.0 Rewards hub) adds a <section class="screen">
+// in body.html and one line here (or calls registerScreen from its own module); go() and render() need no other change.
+var SCREENS = {
+  starter:renderStarter, home:renderHome, lab:renderLab, detail:renderDetail, log:renderLog, settings:renderSettings,
+  sheet:renderSheet, ladder:renderLadder, pick:renderPick, multi:renderMulti, bplayer:renderBattlePlayer, scan:renderScan, share:renderShare
+};
+function registerScreen(id, fn){ SCREENS[id] = fn; }
 function render(id){
   updateHeader();
-  if (id === 'starter') renderStarter();
-  else if (id === 'home') renderHome();
-  else if (id === 'lab') renderLab();
-  else if (id === 'detail') renderDetail();
-  else if (id === 'log') renderLog();
-  else if (id === 'settings') renderSettings();
-  else if (id === 'sheet') renderSheet();
-  else if (id === 'ladder') renderLadder();
-  else if (id === 'pick') renderPick();
-  else if (id === 'multi') renderMulti();
-  else if (id === 'bplayer') renderBattlePlayer();
-  else if (id === 'scan') renderScan();
-  else if (id === 'share') renderShare();
+  if (Object.prototype.hasOwnProperty.call(SCREENS, id)) SCREENS[id]();
 }
 function updateHeader(){
   $('fragVal').textContent = S.fragments;
@@ -5387,7 +5456,7 @@ function renderLadder(){
     var beaten = !!S.ladder.beaten[ch.id], open = CS.ladderUnlocked(S, i), ec = CS.challengerCritter(i);
     var d = document.createElement('div'); d.className = 'chal' + (ch.boss ? ' boss' : '') + (beaten ? ' beaten' : '') + (!open ? ' locked' : '');
     d.appendChild(spriteCanvas(open ? ec : Object.assign({}, ec, { rarity:'Common' }), open ? {} : { silhouette:true }));
-    var reward = beaten ? 'Rematch: ' + Math.round(ch.frag * CS.CFG.rematchFragmentShare) + ' Fragments &middot; ' + (ch.boss ? 'DNA guaranteed' : Math.round(CS.DROP_CHANCE[ch.tier] * 100) + '% DNA')
+    var reward = beaten ? 'Rematch: ' + Math.round(ch.frag * CS.CFG.rematchFragmentShare) + ' Fragments &middot; ' + (ch.boss ? 'DNA guaranteed' : Math.round(CS.dropChance(ch.tier) * 100) + '% DNA')
                         : 'First win: ' + ch.frag + ' Fragments + ' + (ch.rarity !== 'Common' ? ch.rarity + ' ' : '') + 'DNA + Stitch Kit';
     var info = document.createElement('div'); info.style.minWidth = '0';
     info.innerHTML = '<div class="cn">' + (open ? esc(ch.name) : '???') + (ch.boss ? '<span class="bossTag">BOSS</span>' : '') + (beaten ? ' <span style="color:var(--acc)">\u2714</span>' : '') + '</div>' +
@@ -6016,7 +6085,6 @@ function askTrainer(then){
 var shareCtx = null, shareNeedsRefresh = false;
 function openShare(ctx){ shareCtx = ctx; go('share'); }
 function shareBattle(c, duel){ askTrainer(function(){ var r = CS.makeBattleCode(S, c.id, Math.random, Date.now()); if (!r.ok) { toast(r.reason); return; } openShare({ type:'battle', code:r.code, url:r.url, critter:c, duel:!!duel }); }); }
-function shareInvite(c){ askTrainer(function(){ var r = CS.makeInviteCode(S, c.id, Math.random, Date.now()); if (!r.ok) { toast(r.reason); return; } openShare({ type:'invite', code:r.code, url:r.url, critter:c }); }); }
 function shareThanks(){ var r = CS.makeThanksCode(S, Math.random, Date.now()); if (!r.ok) { toast(r.reason); return; } save(); openShare({ type:'thanks', code:r.code, url:r.url }); }
 function renderShare(){
   stopScan();
@@ -6047,11 +6115,7 @@ function renderShare(){
   el.innerHTML = h;
   if (d.critter) el.querySelector('#shCv').appendChild(spriteCanvas(d.critter));
   drawQR($('shQr'), x.url, x.duel ? 5 : 6);
-  $('shCopy').onclick = function(){
-    var done = function(){ toast('Link copied!'); };
-    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(x.url).then(done, function(){ fallbackCopy(x.url); });
-    else fallbackCopy(x.url);
-  };
+  $('shCopy').onclick = function(){ copyLink(x.url); };
   if ($('shShare')) $('shShare').onclick = function(){ navigator.share({ title:'Critter Stitcher', text:TYPE_TITLE[x.type] + ' from ' + (S.trainer || 'a friend'), url:x.url }).catch(function(){}); };
   if ($('shScanBack')) $('shScanBack').onclick = function(){ sfx.tap(); go('scan'); };
   if ($('shFight')) $('shFight').onclick = function(){ var foe = mpDuel && CS.findRival(S, mpDuel.rival); if (foe) { sfx.tap(); openPickCode(foe.code); } };
@@ -6060,18 +6124,6 @@ function renderShare(){
 }
 function fallbackCopy(text){ modal('<div style="font-weight:900">Copy this link</div><textarea readonly id="cpTa">' + esc(text) + '</textarea><button class="btn block" id="cpOk">Done</button>'); $('cpTa').select(); $('cpOk').onclick = closeModal; }
 
-/* ---------- QR hub ---------- */
-function critterRows(id, onPick){
-  var box = $(id);
-  if (!S.collection.length) { box.innerHTML = '<p class="note">No critters yet. Grow one in the Lab.</p>'; return; }
-  S.collection.forEach(function(c){
-    var b = document.createElement('button'); b.className = 'crow';
-    b.appendChild(spriteCanvas(c));
-    b.insertAdjacentHTML('beforeend', '<div style="flex:1;text-align:left"><div style="font-weight:900">' + esc(CS.displayName(c)) + ' ' + rarTag(c.rarity) + mutBadge(c) + '</div><div class="note" style="font-size:11px">HP ' + c.stats.hp + ' &middot; ATK ' + c.stats.atk + ' &middot; DEF ' + c.stats.def + ' &middot; SPD ' + c.stats.spd + '</div></div><span class="go">QR &rsaquo;</span>');
-    b.onclick = function(){ sfx.tap(); onPick(c); };
-    box.appendChild(b);
-  });
-}
 /* ---------- Multiplayer (v1.1.6): Invite a friend, Battle Player, Rivals, Scan a code (replaces the QR Codes page) ---------- */
 var mpInv = { sel:'', code:null, url:null, trainer:null }, mpDuel = null;
 function inviteFor(sel){
@@ -6995,7 +7047,7 @@ function setupInstallBanner(){
 // The page checks version.json (never cached) on launch and whenever the app comes back to the front. If a newer build
 // is live it reloads once, unless a battle or dialog is open; then it shows a tap-to-reload bar. A sessionStorage flag
 // makes sure it never auto-reloads twice for the same build, so a stale copy can't cause a reload loop.
-var APP_VERSION = '1.2.4', APP_BUILD = 'dd11027ffa';
+var APP_VERSION = '1.2.6', APP_BUILD = '9aa463eb30';
 function verLabel(){ return 'v' + APP_VERSION + ' \u00b7 build ' + APP_BUILD; }
 var upd = { reg:null, hadController:false, pending:null, timer:null, go:null };
 function updateSafeNow(){ return !S.activeBattle && current !== 'battle' && !rv && !$('blendAnim') && !$('modal').classList.contains('on'); }
@@ -7043,7 +7095,7 @@ requestAnimationFrame(loop);
 // hooks for automated screenshots/tests
 window.CSApp = { openMovedCard:openMovedCard, moveMySave:moveMySave, handleMove:handleMove, openPasteSave:openPasteSave, openCopyCode:openCopyCode, openFeedback:openFeedback, get onOldSite(){ return onOldSite; }, lastMoveUrl:null, lastMailto:null, get state(){ return S; }, set state(v){ S = v; }, save:save, go:go, boot:boot, startReveal:startReveal,
   freezeReveal:function(ms){ if (rv) { rv.freezeAt = ms; if (ms >= rv.tl.out) { rv.phase = 'out'; revealFlash(); } if (ms >= rv.tl.card) { rv.phase = 'card'; showRevealCard(); } } }, hatchTimeline:function(r, rm){ return hatchTimeline({ rarity:r }, !!rm); },
-  startBattle:startBattle, openPick:openPick, openKits:openKits, get battle(){ return B; },
+  registerScreen:registerScreen, startBattle:startBattle, openPick:openPick, openKits:openKits, get battle(){ return B; },
   startFight:startFight, openPickCode:openPickCode, openPickEvent:openPickEvent, setEventDate:function(v){ var r = setEventDate(v); if (current === 'ladder') renderLadder(); if (current === 'home') updateBadges(); return r; }, evNow:evNow, setLadderTab:function(t){ ladderTab = t; }, handleCode:handleCode, openShare:openShare, openStreak:openStreak, openGift:openGift, drawQR:drawQR,
   get music(){ return { unlocked:music.unlocked, cur:music.cur, missing:Object.keys(music.missing), found:music.found, visit:music.visit, done:music.done, seq:music.seq, gen:music.gen, loop:!!(music.src && music.src.loop) }; }, endMusic:endMusic, get scanEngine(){ return scan.engine; },
   setSplice:function(sel){ spliceSel = sel; labTab = 'incubator'; spliceJump = true; }, setLabTab:function(t){ labTab = t; }, openDetail:function(id){ detailId = id; go('detail'); }, crateSpot:crateSpot, freezeCrate:function(on, spread){ hab.critters.forEach(function(h){ h.pause = on ? 1e9 : 0; if (spread) h.x = h.home; }); },
