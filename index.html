@@ -1600,7 +1600,7 @@ var CFG = {
   shareHost: 'https://walkerelectricme-bot.github.io/critter-stitcher/',   // live GitHub Pages URL (keep the trailing slash: links are shareHost + '#c=CODE'). The Stitchwire Games move is postponed to v1.3.0.
   codeWinFragments: 15, codeLossFragments: 3, codeWinPartChance: 0.15,  // rewarded wins also have a 15% Common DNA drop
   codeDailyCapPerCode: 3, codeDailyCapTotal: 10,              // rewarded code battles per day (Rival rematches count too)
-  bossLegendary: { gristle:true, stitch:true, marrow:true },               // v1.1.7: one-time Legendary DNA on the first boss win
+  bossLegendary: { gristle:true, stitch:true, marrow:true, vespera:true },               // v1.1.7: one-time Legendary DNA on the first boss win
   rewardLogCap: 30,                                          // v1.1.7: last N rewards kept in the save (groundwork for cloud save)
   // v1.1.8: Gene Stack (incubator mini game). Stitched strands -> stability (0..1) -> a small hatch rarity boost, never negative.
   geneStack: { fullAt: 10, rareMax: 0.03, legMax: 0.01 },
@@ -2570,7 +2570,7 @@ function simulate(pc, ec, rng, opts){ // full auto battle, used by tests/balance
 }
 
 /* ---------- challenger ladder ---------- */
-// 12 challengers, 3 tiers of 4 (v1.2.7 adds tier 3), a boss ends each tier. power = overall stat level incl. rarity (1.0 = a plain pure critter).
+// 16 challengers, 4 tiers of 4 (v1.2.8 adds tier 4; Mother Marrow power raised to 1.34), a boss ends each tier. power = overall stat level incl. rarity (1.0 = a plain pure critter).
 var CHALLENGERS = [
   { id:'moss',    name:'Moss Marlowe',     title:'The Swamp Keeper',  tier:1, boss:false, parts:['Retchedslime','Vilebloom','Retchedslime'],rarity:'Common',   power:0.80, ai:0.30, nick:'Bogsworth', frag:20, seed:12 },
   { id:'tess',    name:'Tess Tinker',      title:'Garage Gadgeteer',  tier:1, boss:false, parts:['Starfang','Pylophong','Starfang'],       rarity:'Common',    power:0.88, ai:0.45, nick:'Sprocket', frag:25, seed:11 },
@@ -2584,9 +2584,14 @@ var CHALLENGERS = [
   { id:'coral',   name:'Coral Quinn',      title:'Tide Pool Diver',   tier:3, boss:false, parts:['Glimmerfin','Pylophong','Glimmerfin'],   rarity:'Rare',      power:1.17, ai:0.82, nick:'Barnacle', frag:55, seed:19 },
   { id:'brick',   name:'Brick Halloway',   title:'Junkyard Crusher',  tier:3, boss:false, parts:['Zoraclaw','Retchedslime','Shadowmaw'],   rarity:'Rare',      power:1.20, ai:0.85, nick:'Rustmouth', frag:60, seed:20 },
   { id:'juniper', name:'Juniper Vex',      title:'Northern Lights Racer', tier:3, boss:false, parts:['Starfang','Frostbite','Starfang'],   rarity:'Rare',      power:1.22, ai:0.88, nick:'Glint', frag:65, seed:21 },
-  { id:'marrow',  name:'Mother Marrow',    title:'Queen of the Bone Orchard', tier:3, boss:true, parts:['Shadowmaw','Skulldust','Zoraclaw'], rarity:'Legendary', power:1.26, ai:0.92, nick:'Gravelgrin', frag:70, seed:22, trait:'Second Wind', special:'combo' }
+  { id:'marrow',  name:'Mother Marrow',    title:'Queen of the Bone Orchard', tier:3, boss:true, parts:['Shadowmaw','Skulldust','Zoraclaw'], rarity:'Legendary', power:1.34, ai:0.92, nick:'Gravelgrin', frag:70, seed:22, trait:'Second Wind', special:'combo' },
+  // v1.2.8 tier 4 (approved roster). Appended so saved/shared ladder battle indices stay valid.
+  { id:'piper',   name:'Piper Calder',   title:'Kiln Orchard Tender',  tier:4, boss:false, parts:['Emberthorn','Vilebloom','Emberthorn'],     rarity:'Rare',      power:1.35, ai:0.90, nick:'Sootvine',  frag:75, seed:23 },
+  { id:'dusk',    name:'Dusk Harlan',    title:'Ash Pit Foreman',      tier:4, boss:false, parts:['Shadowmaw','Skulldust','Skulldust'],       rarity:'Rare',      power:1.38, ai:0.92, nick:'Coalspine', frag:80, seed:24 },
+  { id:'tilda',   name:'Tilda Bramble',  title:'Rooftop Botanist',     tier:4, boss:false, parts:['Zoraclaw','Retchedslime','Retchedslime'], rarity:'Rare',      power:1.40, ai:0.94, nick:'Potroot',   frag:85, seed:25 },
+  { id:'vespera', name:'Vespera Quill',  title:'Storm Archive Keeper', tier:4, boss:true,  parts:['Starfang','Frostbite','Frostbite'],        rarity:'Legendary', power:1.44, ai:0.96, nick:'Rimebolt',  frag:90, seed:26, trait:'Second Wind', special:'combo' }
 ];
-var DROP_CHANCE = { 1:0.25, 2:0.35, 3:0.45 };   // rematch Pristine odds (doc 8.2); bosses always drop
+var DROP_CHANCE = { 1:0.25, 2:0.35, 3:0.45, 4:0.55 };   // rematch Pristine odds (doc 8.2); bosses always drop
 // v1.2.5 seam for tiers 3 and 4: add the fighters to CHALLENGERS (tier N, boss last) and, if wanted, a DROP_CHANCE[N].
 // A tier without its own entry uses the highest tier that has one, so a new tier never shows "NaN% DNA".
 function dropChance(tier){
@@ -2637,7 +2642,7 @@ function challengerPublicName(s, ch){
   if (typeof ch === 'string') ch = CHALLENGERS.find(function(x){ return x.id === ch; }) || { id:ch, name:ch };
   return bossRevealed(s, ch) ? ch.name : '???';
 }
-var BOSS_NAME_RX = { stitch:/The Stitchmaster|Stitch Master/g, marrow:/Mother Marrow/g };
+var BOSS_NAME_RX = { stitch:/The Stitchmaster|Stitch Master/g, marrow:/Mother Marrow/g, vespera:/Vespera Quill/g };
 function revealStitchmaster(s, text){   // (name kept for callers) hides every boss name the player hasn't earned yet
   if (text == null) return text;
   var out = String(text);
@@ -4412,7 +4417,7 @@ function crateSpot(id){ // test hook: screen position of a critter in the crate
 /* ---------- info icons (v1.1.7): one small i per system instead of long text; it glows until tapped the first time ---------- */
 function infoText(k){
   var C = CS.CFG, P = C.blendPart;
-  var stitch = CS.challengerPublicName(S, 'stitch'), marrow = CS.challengerPublicName(S, 'marrow');
+  var stitch = CS.challengerPublicName(S, 'stitch'), marrow = CS.challengerPublicName(S, 'marrow'), vespera = CS.challengerPublicName(S, 'vespera');
   var T = {
     incubator:['Incubator', 'Pick a head, torso and legs right under the tube and the pod starts there. Three parts of <b>one family</b> grow a <b>pure critter</b> for free (tap a <b>Pure set</b> to fill one in); mixed parts <b>splice a hybrid</b>. One critter grows at a time. <b>Speed up</b> finishes it now for Fragments (cheaper as the timer runs down). While you wait you can play <b>Gene Stack</b> for a small rarity boost. DNA pods from friends wait in line until the incubator is free.'],
     genestack:['Gene Stack', 'Optional, one run per hatch. Stack DNA pieces in the pod: <b>swipe</b> left/right to move, <b>tap</b> to rotate, <b>press and hold</b> to drop fast (arrow keys + space on a keyboard). A full row stitches a strand; a row of one element is a <b>pure strand (x2)</b>. Strands fill the Stability meter, which adds up to <b>+' + Math.round(C.geneStack.rareMax * 100) + '% Rare</b> and <b>+' + Math.round(C.geneStack.legMax * 100) + '% Legendary</b> hatch odds. It never lowers your odds and never delays the hatch: the run ends when the incubator finishes or the stack tops out.'],
@@ -4421,7 +4426,7 @@ function infoText(k){
     mutator:['Mutator', 'Every mutation adds 1 Instability and the odds get worse: 75% good at first, 62% next, then a coin flip. From ' + C.glitchAt + ', glitches can appear. At ' + C.giftBlockAt + '+ a critter can\u2019t be gifted, its battle-code copies lose 5% stats per point, and the Blender pays 15% less per point. Each stat\u2019s total mutation bonus is capped at ' + (C.mutCapDown * 100) + '% to +' + (C.mutCapUp * 100) + '%. <b>Stabilize</b> removes 1 Instability for ' + C.stabilizeCost + ' Fragments.'],
     blender:['Blender', 'Turns DNA into Fragments. <b>Everything that goes in is destroyed.</b> Per part: Common ' + P.Common + ' &middot; Rare ' + P.Rare + ' &middot; Legendary ' + P.Legendary + '. Pure DNA &times;' + C.blendPure + ' (samples and single-family critters). &minus;' + pct(C.blendInstabilityCut) + ' per Instability point. Blending a critter also gives one random part back as DNA.'],
     crate:['Critter Crate', 'Your critters live here. Each <b>straw nest</b> is a free spot; <b>roped-off spots</b> are locked until you earn them (beat Old Gristle for 6, then ' + stitch + ' for 8). Tap a critter to open its details. Tap the crate\u2019s label to change its look: looks are earned rewards and never change your slots. If the crate is full, a hatch still finishes: recycle (blend) or rehome a critter to make room, or leave the new one in the incubator until a nest opens.'],
-    ladder:['Challenger Ladder', 'Beat ' + CS.CHALLENGERS.length + ' challengers in order. A first win pays Fragments, DNA and a Stitch Kit; rematches pay less. Bosses always drop DNA, and <b>Old Gristle</b>, <b>' + marrow + '</b> and <b>' + stitch + '</b> each give a one-time <span style="color:var(--legendary)">Legendary DNA</span> the first time you beat them.'],
+    ladder:['Challenger Ladder', 'Beat ' + CS.CHALLENGERS.length + ' challengers in order. A first win pays Fragments, DNA and a Stitch Kit; rematches pay less. Bosses always drop DNA, and <b>Old Gristle</b>, <b>' + marrow + '</b>, <b>' + stitch + '</b> and <b>' + vespera + '</b> each give a one-time <span style="color:var(--legendary)">Legendary DNA</span> the first time you beat them.'],
     multi:['Multiplayer', 'Your stats count every Battle Code fight: Battle Player, Rival rematches and scanned codes. Practice against your own critter doesn\u2019t count. Your trainer name shows on every code you share; older codes without a name show \u201cTrainer\u201d.'],
     invite:['Invite a friend', 'One link does both: it opens (and installs) Critter Stitcher and gives your friend a DNA pod to hatch after their starter. For brand-new players. They can also scan the QR with their phone camera. Send one of your critters with it if you like: you keep yours; they get a DNA copy (no Mutator buffs or Instability). Their thank-you code gets you a Stitch Kit.'],
     bplayer:['Battle Player', 'Show your critter\u2019s Battle Code, scan your friend\u2019s, and you each battle on your own phone. After you pick a critter, your QR stays on screen and a mini scanner starts underneath so you can scan theirs at the same time. Scanned critters are saved as Rivals. Battle Codes pay +' + C.codeWinFragments + ' Fragments per win, with a ' + Math.round(C.codeWinPartChance * 100) + '% chance of a DNA part, +' + C.codeLossFragments + ' per loss, up to ' + C.codeDailyCapPerCode + ' rewarded fights per code and ' + C.codeDailyCapTotal + ' a day.'],
@@ -7134,7 +7139,7 @@ function landscapeNote(){
 // The page checks version.json (never cached) on launch and whenever the app comes back to the front. If a newer build
 // is live it reloads once, unless a battle or dialog is open; then it shows a tap-to-reload bar. A sessionStorage flag
 // makes sure it never auto-reloads twice for the same build, so a stale copy can't cause a reload loop.
-var APP_VERSION = '1.2.7', APP_BUILD = '8e5fce3ef2';
+var APP_VERSION = '1.2.8', APP_BUILD = 'ec9fbf1faf';
 function verLabel(){ return 'v' + APP_VERSION + ' \u00b7 build ' + APP_BUILD; }
 var upd = { reg:null, hadController:false, pending:null, timer:null, go:null };
 function updateSafeNow(){ return !S.activeBattle && current !== 'battle' && !rv && !$('blendAnim') && !$('modal').classList.contains('on'); }
