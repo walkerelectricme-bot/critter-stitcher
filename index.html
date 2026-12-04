@@ -698,6 +698,9 @@ header .back svg{width:18px;height:18px}
 .instb-x{width:36px;height:36px;border-radius:10px;background:rgba(0,0,0,.25);color:var(--dim);font-weight:900;flex:0 0 auto;line-height:1}
 #app.instb-on main .screen{padding-top:calc(14px + var(--instb-h, 0px))}
 #app.instb-on #home{padding-top:var(--instb-h, 0px)}
+/* v1.2.9.1: the install banner now shows in Chrome too, so the hatch-ready alert and the update bar move below it instead of being covered. */
+#app.instb-on .alert{top:calc(56px + env(safe-area-inset-top,0px) + var(--instb-h, 0px))}
+#app.instb-on #updBar{top:calc(62px + env(safe-area-inset-top,0px) + var(--instb-h, 0px))}
 @media (prefers-reduced-motion:reduce){.instb.on{animation:none}}
 /* ===== v1.2.6 responsive layout: laptops, tablets and phone landscape =====
    Loaded after style.css. Everything below sits inside media queries, so a phone held upright (narrower than 768px
@@ -7112,8 +7115,10 @@ function openFeedback(){
   };
 }
 
-/* ---------- v1.2.4 install banner ---------- */
-// Shown only when the game is not already installed (standalone / iOS home-screen).
+/* ---------- v1.2.4 install banner (v1.2.9.1: always shown unless the game runs as an installed app) ---------- */
+// Shown unless the game is already running as an installed app (standalone / iOS home-screen), the banner was dismissed,
+// or a battle, sheet or reveal is open. Chrome shows an Install button once beforeinstallprompt fires; until then (or if
+// Chrome never offers it) it shows the short menu steps instead, so there is always an install hint on screen.
 // Snooze lives in its own localStorage key so the save schema stays at v11.
 var INSTALL_BANNER_KEY = 'critterStitcher.installBanner';
 var INSTALL_SNOOZE_MS = 7 * 864e5;
@@ -7160,10 +7165,13 @@ function installBannerHtml(kind){
   } else if (kind === 'inapp-ios') {
     title = 'Open in your browser to install';
     text = 'Tap \u22EF, then Open in browser. Then Share and Add to Home Screen.';
-  } else if (kind === 'chrome') {
+  } else if (kind === 'chrome' && installPrompt) {
     title = 'Install Critter Stitcher';
     text = 'Add it to your home screen to play offline.';
     actions = '<div class="instb-actions"><button class="btn" id="instbInstall" type="button">Install</button></div>';
+  } else if (kind === 'chrome') {   // v1.2.9.1: Chrome has not offered beforeinstallprompt (yet): show its menu steps
+    title = 'Install Critter Stitcher';
+    text = 'Tap \u22EF in Chrome, then Install app.';
   } else if (kind === 'safari') {
     title = 'Add to Home Screen';
     text = 'Tap the Share button, then Add to Home Screen.';
@@ -7185,7 +7193,6 @@ function updateInstallBanner(){
   var kind = currentInstallContext();
   var hideScreen = current === 'battle' || current === 'sheet' || (typeof rv !== 'undefined' && rv);
   var show = !isAppInstalled() && !installBannerSnoozed() && !hideScreen;
-  if (kind === 'chrome' && !installPrompt) show = false;
   if (!show) {
     b.classList.remove('on'); b.hidden = true; b.innerHTML = ''; b.removeAttribute('data-kind');
     layoutInstallBanner(); return;
@@ -7275,7 +7282,7 @@ function landscapeNote(){
 // The page checks version.json (never cached) on launch and whenever the app comes back to the front. If a newer build
 // is live it reloads once, unless a battle or dialog is open; then it shows a tap-to-reload bar. A sessionStorage flag
 // makes sure it never auto-reloads twice for the same build, so a stale copy can't cause a reload loop.
-var APP_VERSION = '1.2.9', APP_BUILD = 'e33659e397';
+var APP_VERSION = '1.2.9.1', APP_BUILD = 'ea306783b7';
 function verLabel(){ return 'v' + APP_VERSION + ' \u00b7 build ' + APP_BUILD; }
 var upd = { reg:null, hadController:false, pending:null, timer:null, go:null };
 function updateSafeNow(){ return !S.activeBattle && current !== 'battle' && !rv && !$('blendAnim') && !$('modal').classList.contains('on'); }
