@@ -1469,6 +1469,110 @@ legs: [
 "........................",
 "........................",
 "........................",
+"........................"]},
+Rimewick: {   // v1.2.9 Cold Snap event family (original art)
+head: [
+".................hhhhhhh",
+".................sbhbbbb",
+".................sbhbbbb",
+".................saaaaaa",
+"...........sbhhhhbbbbbbb",
+"..........ssssssssssssss",
+"............mmmmmmmmmmmm",
+"..........mwwwwwwwwwwwww",
+".........mwwwwwwwwwwwwww",
+"........mwwwwwwkkwwwwwww",
+"........mwwwwwwkkwwwwwww",
+"........mwwwwwwwwwwwwrrr",
+".........mwwrrwwkkwwwwww",
+"...........mmwwwwwkkkkkk",
+"..............mmmmmmmmmm",
+"..................mmmmmm"],
+torso: [
+"...................sbbbb",
+"..............sahhhabhbb",
+"...........sbbbabbbabbbb",
+"N..........sssssssssssss",
+"N.N......msbbbwwwwwwwwww",
+"nN.....mwwsaaawwwwwwwwww",
+".NN..mwwwwsbbbwwwwwwwwww",
+"..nN.mwwwwsbbbwwwwwwwwwk",
+"...nNmwwwwsaaawwwwwwwwww",
+".....mwwwwsbbbwwwwwwwwww",
+".....mwwwwsssswwwwwwwwwk",
+".....mwwwwwwwwwwwwwwwwww",
+"......mwwwwwwwwwwwwwwwww",
+"........mmmwwwwwwwwwwwwk",
+"..........mmmmmmmmmmmmmm",
+"..............mmmmmmmmmm"],
+legs: [
+"................mmmmmmmm",
+".............mwwwwwwwwww",
+"...........mwwwwwwwwwwww",
+".........mwwwwwwwmmmmmmm",
+".........mwwwwww........",
+".........mwwwwww........",
+".........mwwwwww........",
+".........mwwwwww........",
+".........bhababb........",
+".........sssssss........",
+".........mwwwwww........",
+"........kMkkkkkkk.......",
+".......kkkMkkkkkkk......",
+".......MMMMMMMMMMM......",
+"........................",
+"........................"]},
+Needlebough: {   // v1.2.9 Cold Snap event family (original art)
+head: [
+"......................sb",
+".....................shb",
+"....................ahbb",
+"...................shbbb",
+".................shhbbbb",
+"...sahhhhhhhhbbbbbbbbbbb",
+".....ssshhhbbbbbbbbbbbbb",
+".......sssbbbbbbwkbbbbbb",
+".........sbbbbbbkkbbbbbb",
+".........sbbrrbbbbbbbbbb",
+".........sbbbbbbbbbbkkkk",
+".........ssbbbbbbbbbbrrr",
+".......sbbbbbb.....sssss",
+"......sbbbsss.......ssss",
+".....sbbbbb.........ssss",
+"....................ssss"],
+torso: [
+"....................sbbb",
+"..................shbbbb",
+"................shbwbhbb",
+"..............shbbbabbbb",
+".........sssshbbbbbbbbbb",
+"..............sbbbbbhbbb",
+"............sbbbhwbbbbbb",
+"..........sbbhbbbabbbbbb",
+"........sbbhbbbbbbbhbbbb",
+"....ssssssbbbabbbbbbbbbb",
+"............sbbbbbbbbabb",
+".........sbbbbhwbbhbbbbb",
+".......sabbhbbbabhbbbbbb",
+"..sssbbbhbbbbbbbbbbbbbbb",
+"..ssssssssssssssssssssss",
+"................nNNnnNNN"],
+legs: [
+"................nNNNNNNN",
+".............nNNNNNNNNNN",
+"...........nNNNNNNNNNNNN",
+".........nNNNNNNNsssssss",
+".........nNNnNNN........",
+".........nNNNNNN........",
+".........nNNnNNN........",
+".........nNNNNNN........",
+".........bhbbhbb........",
+".........ssaasss........",
+".........nNNnNNN........",
+".........nNNNNNN........",
+".........nNNnNNN........",
+"......NNNNsNNNNNN.......",
+".....nNnnNnnNnnNnn......",
 "........................"]}
 };
 /* ===== Critter Stitcher: game engine (pure logic, no DOM) =====
@@ -1512,9 +1616,14 @@ var FAM = {
   Gobblequill: { element:'Earth', slotEl:{ head:'Fire' }, event:'thanksgiving', look:'Harvest turkey', stats:{hp:150,atk:38,def:30,spd:24}, pre:'Gobble', suf:'quill',
                  moves:{heavy:'Wattle Scorch', special:'Harvest Blaze', guard:'Fan Feather Wall', jab:'Drumstick Stomp'} },
   Gourdling:   { element:'Plant', event:'thanksgiving', look:'Squash sprout',        stats:{hp:150,atk:28,def:34,spd:16}, pre:'Gourd', suf:'ling',
-                 moves:{heavy:'Gourd Bonk', special:'Vine Harvest', guard:'Rind Shell', jab:'Tendril Trip'} }
+                 moves:{heavy:'Gourd Bonk', special:'Vine Harvest', guard:'Rind Shell', jab:'Tendril Trip'} },
+  // v1.2.9 Cold Snap event families (original art). Rimewick: Water snowman with an Earth (coal / top hat) head; Needlebough: Plant evergreen with a Shock (star topper) head.
+  Rimewick:    { element:'Water', slotEl:{ head:'Earth' }, event:'coldsnap', look:'Frost snowman', stats:{hp:150,atk:32,def:34,spd:18}, pre:'Rime', suf:'wick',
+                 moves:{heavy:'Belly Slam', special:'Meltwater Burst', guard:'Scarf Wrap', jab:'Snowball Toss'} },
+  Needlebough: { element:'Plant', slotEl:{ head:'Shock' }, event:'coldsnap', look:'Evergreen tree', stats:{hp:150,atk:34,def:28,spd:24}, pre:'Needle', suf:'bough',
+                 moves:{heavy:'Bough Bash', special:'Ornament Burst', guard:'Wreath Wall', jab:'Needle Poke'} }
 };
-var EVENT_FAMILIES = ['Gobblequill','Gourdling'];
+var EVENT_FAMILIES = ['Gobblequill','Gourdling','Rimewick','Needlebough'];
 var ALL_FAMILIES = FAMILIES.concat(EVENT_FAMILIES);   // battle codes index into this list (4 bits: room for 16)
 function isEventFamily(f){ return EVENT_FAMILIES.indexOf(f) >= 0; }
 // element of one part: an event family can give one slot a second element; everything else uses the family element
@@ -1644,7 +1753,7 @@ function parseSampleKey(k){ var p = k.split(':'); return { family:p[0], slot:p[1
 // Legs add a descriptive word when they differ from the torso, so every one of the 1,000 combos gets its own name.
 var LEG_WORDS = { Emberthorn:'Blazing', Skulldust:'Bony', Vilebloom:'Rooted', Retchedslime:'Oozing', Glimmerfin:'Finned',
                   Frostbite:'Frosty', Pylophong:'Wired', Starfang:'Swift', Zoraclaw:'Skittering', Shadowmaw:'Stomping',
-                  Gobblequill:'Strutting', Gourdling:'Vining' };
+                  Gobblequill:'Strutting', Gourdling:'Vining', Rimewick:'Snowbound', Needlebough:'Piney' };
 function autoName(head, torso, legs){
   var base = head === torso ? head : FAM[head].pre + FAM[torso].suf;
   if (legs && legs !== torso) base = LEG_WORDS[legs] + ' ' + base;
@@ -2691,6 +2800,7 @@ var CRATE_LOOKS = [
   { id:'quilt', name:'Quilt Crate', tag:'QUILT CRATE', hint:'Own a pure critter of all five elements.' },
   { id:'tote', name:'Line Tote', tag:'LINE TOTE', hint:'Beat The Stitchmaster.' },
   { id:'harvest', name:'Harvest Crate', tag:'HARVEST CRATE', hint:'Clear The Grand Gobbler, or collect every Gobblequill and Gourdling part.' },
+  { id:'frost', name:'Frost Crate', tag:'FROST CRATE', hint:'Clear The Drift Warden, or collect every Rimewick and Needlebough part.' },
   { id:'bell', name:'Bell Hatch', tag:'BELL HATCH', hint:'Hatch 10 critters.' },
   { id:'stitchworks', name:'Stitchworks Case', tag:'STITCHWORKS', hint:'Beat Old Gristle and The Stitchmaster.' },
   { id:'barn', name:'Timber Barn', tag:'TIMBER BARN', hint:'Own a pure critter of all 10 core families.' }
@@ -2709,13 +2819,17 @@ function crateLookProgress(s, id){
   if (id === 'stitchworks') return { have:(beaten.gristle ? 1 : 0) + (beaten.stitch ? 1 : 0), need:2 };
   if (id === 'bell') return { have:Math.min(10, (s.stats && s.stats.hatches) || 0), need:10 };
   if (id === 'barn') return { have:pures.length, need:FAMILIES.length };
-  if (id === 'harvest') {
-    var cleared = EVENTS.some(function(ev){ var r = s.events && s.events.boss && s.events.boss[ev.id]; return ev.id === 'thanksgiving' && r && r.firstClear; });
-    var parts = 0; EVENT_FAMILIES.forEach(function(f){ SLOTS.forEach(function(sl){ if (s.discovered && s.discovered[partId(f, sl)]) parts++; }); });
-    var need = EVENT_FAMILIES.length * SLOTS.length;
-    return cleared ? { have:need, need:need } : { have:parts, need:need };
-  }
+  if (id === 'harvest') return eventLookProgress(s, 'thanksgiving');
+  if (id === 'frost') return eventLookProgress(s, 'coldsnap');
   return { have:0, need:1 };
+}
+// event crate looks (v1.2.9: per event): clear that event's boss once, or collect every part of that event's families
+function eventLookProgress(s, evId){
+  var r = s.events && s.events.boss && s.events.boss[evId], cleared = !!(r && r.firstClear);
+  var fams = EVENT_FAMILIES.filter(function(f){ return FAM[f].event === evId; }), parts = 0;
+  fams.forEach(function(f){ SLOTS.forEach(function(sl){ if (s.discovered && s.discovered[partId(f, sl)]) parts++; }); });
+  var need = fams.length * SLOTS.length;
+  return cleared ? { have:need, need:need } : { have:parts, need:need };
 }
 function crateLookUnlocked(s, id){ var p = crateLookProgress(s, id); return p.have >= p.need; }
 function crateLooks(s){
@@ -2768,8 +2882,8 @@ function finishLadderBattle(s, i, critterId, b, rng, now){
 }
 
 /* ---------- v1.2.1 seasonal events ---------- */
-// Data-driven: each event names its holiday (a date function per year), its boss and its event critters. Every event runs
-// from CFG.eventDaysBefore days before the holiday to CFG.eventDaysAfter days after, inclusive, in local time.
+// Data-driven: each event names its holiday (a date function per year), its boss and its event critters. An event runs from
+// CFG.eventDaysBefore days before the holiday to CFG.eventDaysAfter days after, unless it has its own span (v1.2.9), inclusive, local time.
 // To add one later: a new entry here (+ its event families in FAM / art). Nothing else needs to change.
 function nthWeekday(y, month, weekday, n){ // month 0-11, weekday 0=Sun; n-th (1-based) weekday of that month, local midnight
   var d = new Date(y, month, 1), off = (weekday - d.getDay() + 7) % 7;
@@ -2780,21 +2894,38 @@ var EVENTS = [
     date:function(y){ return nthWeekday(y, 10, 4, 4); },   // US Thanksgiving: 4th Thursday of November
     boss:{ id:'gobbler', name:'The Grand Gobbler', title:'Harvest Feast Boss', nick:'Sir Gobbleton', parts:['Gobblequill','Gobblequill','Gobblequill'],
            rarity:'Rare', power:1.08, ai:0.8, frag:40, fragAgain:25, seed:31, boss:true, trait:'Thick Hide' },
-    foes:['squash'] }
+    foes:['squash'] },
+  // v1.2.9 Cold Snap: its own date window (span), not the +/-7 days around a holiday. Runs every year from Dec 4 through Jan 1 (local dates, inclusive).
+  { id:'coldsnap', name:'Cold Snap', holiday:'Winter Solstice', icon:'\u2744\uFE0F',
+    date:function(y){ return new Date(y, 11, 21); },
+    span:{ from:[11, 4], to:[0, 1] },   // [month 0-11, day]; 'to' earlier in the year than 'from' means it ends in the next year
+    boss:{ id:'drift', name:'The Drift Warden', title:'Cold Snap Boss', nick:'Old Powder', parts:['Rimewick','Rimewick','Rimewick'],
+           rarity:'Rare', power:1.12, ai:0.82, frag:45, fragAgain:28, seed:33, boss:true, trait:'Thick Hide' },
+    foes:['tinsel'] }
 ];
 // Scannable event critters. A special event code carries only the id; the fighter itself ships with the game.
 var EVENT_FOES = {
   squash:{ id:'squash', event:'thanksgiving', name:'Patch the Gourdling', title:'Practice event critter', nick:'Butternut', parts:['Gourdling','Gourdling','Gourdling'],
-           rarity:'Common', power:0.72, ai:0.3, frag:12, seed:32, practice:true }
+           rarity:'Common', power:0.72, ai:0.3, frag:12, seed:32, practice:true },
+  tinsel:{ id:'tinsel', event:'coldsnap', name:'Sprig the Needlebough', title:'Practice event critter', nick:'Tinsel', parts:['Needlebough','Needlebough','Needlebough'],
+           rarity:'Common', power:0.74, ai:0.3, frag:12, seed:34, practice:true }
 };
 function eventById(id){ for (var i = 0; i < EVENTS.length; i++) if (EVENTS[i].id === id) return EVENTS[i]; return null; }
 function newEventsLedger(){ return { boss:{}, foes:{} }; }
-// [start, end) in ms for the event's window around the holiday in year y (end = midnight after the last day)
+// [start, end) in ms for the event's window in year y (end = midnight after the last day). An event with a span has its own
+// fixed dates (y = the year it starts); otherwise it runs from CFG.eventDaysBefore before its holiday to CFG.eventDaysAfter after.
 function eventWindow(ev, y){
-  var h = ev.date(y);
-  var start = new Date(h.getFullYear(), h.getMonth(), h.getDate() - CFG.eventDaysBefore);
-  var end = new Date(h.getFullYear(), h.getMonth(), h.getDate() + CFG.eventDaysAfter + 1);
-  return { start:start.getTime(), end:end.getTime(), holiday:h.getTime(), year:y, lastDay:end.getTime() - 864e5 };
+  var start, end, h;
+  if (ev.span) {
+    start = new Date(y, ev.span.from[0], ev.span.from[1]);
+    var ey = ev.span.to[0] < ev.span.from[0] || (ev.span.to[0] === ev.span.from[0] && ev.span.to[1] < ev.span.from[1]) ? y + 1 : y;
+    end = new Date(ey, ev.span.to[0], ev.span.to[1] + 1); h = ev.date(y);
+  } else {
+    h = ev.date(y);
+    start = new Date(h.getFullYear(), h.getMonth(), h.getDate() - CFG.eventDaysBefore);
+    end = new Date(h.getFullYear(), h.getMonth(), h.getDate() + CFG.eventDaysAfter + 1);
+  }
+  return { start:start.getTime(), end:end.getTime(), holiday:h.getTime(), year:y, lastDay:new Date(end.getFullYear(), end.getMonth(), end.getDate() - 1).getTime() };
 }
 // the window that contains now, or null. Checks last year too, for holidays near New Year.
 function eventActive(ev, now){
@@ -2803,7 +2934,7 @@ function eventActive(ev, now){
   return null;
 }
 function activeEvents(now){ return EVENTS.filter(function(ev){ return !!eventActive(ev, now); }).map(function(ev){ return { ev:ev, win:eventActive(ev, now) }; }); }
-function nextEventWindow(ev, now){ now = now || Date.now(); var y = new Date(now).getFullYear(); for (var k = 0; k <= 1; k++) { var w = eventWindow(ev, y + k); if (w.end > now) return w; } return null; }
+function nextEventWindow(ev, now){ now = now || Date.now(); var y = new Date(now).getFullYear(); for (var k = -1; k <= 1; k++) { var w = eventWindow(ev, y + k); if (w.end > now) return w; } return null; }
 function eventsLedger(s){ s.events = s.events && typeof s.events === 'object' ? s.events : newEventsLedger(); s.events.boss = s.events.boss || {}; s.events.foes = s.events.foes || {}; return s.events; }
 function bossRecord(s, evId){ var L = eventsLedger(s); return L.boss[evId] || (L.boss[evId] = { clears:0, wins:0, losses:0, cycle:[], lastFight:0, firstClear:0 }); }
 function eventBossCritter(ev){ var c = presetCritter(ev.boss, 'ev_'); c.eventId = ev.id; return c; }
@@ -4180,6 +4311,7 @@ var CRATE_BASE = {
   quilt:    ['#8a6a4a', '#3a230f', '#c4a07a', '#7a5838', '#e9d9a8', '#7a828d', '#f4f0e4', '#3a230f', '#b8873a', '#7a5426', '#e8c46a', '#e0461b'],
   tote:     ['#2a3a4a', '#121820', '#3d5166', '#1a2430', '#e86a17', '#8a939c', '#e9d9a8', '#121820', '#4a5a6a', '#2a3a4a', '#8a939c', '#e86a17'],
   harvest:  ['#a8743d', '#3a230f', '#c4a36a', '#8a6a3c', '#a84a1a', '#7a828d', '#e9d9a8', '#3a230f', '#b8873a', '#7a5426', '#d4a44a', '#e08a2a'],
+  frost:    ['#5b86b0', '#14253a', '#a9d4f0', '#b9d3e6', '#e8f6ff', '#9fb4c6', '#eef8ff', '#14253a', '#8fb8d8', '#4f7aa0', '#f2fbff', '#ff7ab8'],
   bell:     ['#b08a3c', '#5a4018', '#d4b46a', '#6a5a4a', '#d4b46a', '#c4a86a', '#f4efe0', '#5a4018', '#8a6a5a', '#5a4038', '#ffe9a8', '#8fd3ff'],
   stitchworks: ['#4a2a48', '#2a1528', '#6a3e68', '#3a2038', '#c9a36b', '#c9a36b', '#e9dfc9', '#2a1528', '#6a3e68', '#4a2a48', '#c9a36b', '#e9dfc9'],
   barn:     ['#8a3a28', '#3a160f', '#b04a32', '#7a5a33', '#e9d9a8', '#7a828d', '#e9d9a8', '#3a160f', '#b8873a', '#7a5426', '#e8c46a', '#e9d9a8']
@@ -4224,12 +4356,15 @@ function drawCrateBox(ctx, w, h, L, t, P){
   ctx.fillStyle = P.floor; ctx.beginPath(); ctx.moveTo(LB, y0); ctx.lineTo(w - LB, y0); ctx.lineTo(w - LF, y1); ctx.lineTo(LF, y1); ctx.closePath(); ctx.fill();
   if (!P.felt) { var boards = 7; for (var b = 1; b < boards; b++) { var fb = b / boards, xb = LB + (w - 2 * LB) * fb, xf = LF + (w - 2 * LF) * fb; ctx.strokeStyle = P.floorLine; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(xb, y0); ctx.lineTo(xf, y1); ctx.stroke(); } }
   if (id === 'harvest') { ctx.fillStyle = 'rgba(60,36,10,.18)'; for (var hy = y0 + 2; hy < y1; hy += 3) ctx.fillRect(0, hy, w, 1); }   // burlap weave
+  if (id === 'frost') { ctx.fillStyle = 'rgba(255,255,255,.22)'; for (var fy2 = y0 + 3; fy2 < y1; fy2 += 5) ctx.fillRect(0, fy2, w, 1); }   // frosted floor
   var g = ctx.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, 'rgba(20,10,0,.35)'); g.addColorStop(1, 'rgba(255,220,140,.08)'); ctx.fillStyle = g; ctx.fillRect(0, y0, w, y1 - y0);
   var strands = P.felt ? 0 : id === 'barn' ? 140 : 70;
   for (var k = 0; k < strands; k++) { var ty = y0 + 4 + hash01(k * 3.1) * (y1 - y0 - 6), dep = (ty - y0) / (y1 - y0), lx = LB + (LF - LB) * dep, tx = lx + 3 + hash01(k * 7.7) * (w - 2 * lx - 6); ctx.fillStyle = k % 4 ? P.straw : P.straw2; ctx.fillRect(Math.round(tx), Math.round(ty), 2 + Math.round(dep * 2), 1); }
   if (P.felt) for (var fz = 0; fz < 24; fz++) { var fy = y0 + 4 + hash01(fz * 5.3) * (y1 - y0 - 6), fx = LB + hash01(fz * 2.9) * (w - 2 * LB); ctx.fillStyle = 'rgba(255,255,255,.07)'; ctx.fillRect(Math.round(fx), Math.round(fy), 2, 1); }
   if (id === 'harvest') [[0.18, 0.55, '#c8541e'], [0.8, 0.7, '#e0a02a'], [0.62, 0.35, '#a83a1a'], [0.3, 0.85, '#d47a22']].forEach(function(lf){   // a few fallen leaves
     var lx2 = Math.round(w * lf[0]), ly2 = Math.round(y0 + (y1 - y0) * lf[1]); ctx.fillStyle = lf[2]; ctx.fillRect(lx2, ly2, 4, 2); ctx.fillRect(lx2 + 1, ly2 - 1, 2, 4); ctx.fillStyle = '#5a3a14'; ctx.fillRect(lx2 + 4, ly2 + 1, 2, 1); });
+  if (id === 'frost') [[0.16, 0.5], [0.78, 0.62], [0.55, 0.3], [0.33, 0.82], [0.9, 0.3]].forEach(function(fl){   // a few snowflakes
+    var fx2 = Math.round(w * fl[0]), fy3 = Math.round(y0 + (y1 - y0) * fl[1]); ctx.fillStyle = '#ffffff'; ctx.fillRect(fx2 - 2, fy3, 5, 1); ctx.fillRect(fx2, fy3 - 2, 1, 5); ctx.fillStyle = '#bfe6ff'; ctx.fillRect(fx2 - 1, fy3 - 1, 1, 1); ctx.fillRect(fx2 + 1, fy3 + 1, 1, 1); });
   if (id === 'stitchworks') [[LB + 3, y0 + 3], [w - LB - 8, y0 + 4], [LF + 6, y1 - 4], [w - LF - 10, y1 - 5]].forEach(function(q){   // loose thread ends in the corners
     ctx.strokeStyle = '#c9a36b'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(q[0], q[1]); ctx.quadraticCurveTo(q[0] + 3, q[1] - 3, q[0] + 6, q[1]); ctx.stroke(); });
   // back wall (inner face)
@@ -4283,6 +4418,7 @@ function drawCrateFront(ctx, w, h, L, P){
   ctx.fillStyle = P.frontLine; ctx.fillRect(0, h - 1, w, 1);
   if (id === 'tote') { ctx.fillStyle = '#e86a17'; ctx.fillRect(0, fy + 3, w, 1); ctx.fillStyle = '#111'; ctx.fillRect(6, h - 3, 10, 2); ctx.fillRect(w - 16, h - 3, 10, 2); }   // safety-orange trim + rubber feet
   else if (id === 'harvest') { ctx.strokeStyle = '#d4a44a'; ctx.lineWidth = 1; ctx.setLineDash([3, 2]); ctx.beginPath(); ctx.moveTo(0, fy + 4.5); ctx.lineTo(w, fy + 4.5); ctx.stroke(); ctx.strokeStyle = '#a84a1a'; ctx.beginPath(); ctx.moveTo(2, fy + 6.5); ctx.lineTo(w, fy + 6.5); ctx.stroke(); ctx.setLineDash([]); }
+  else if (id === 'frost') { ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1; ctx.setLineDash([3, 2]); ctx.beginPath(); ctx.moveTo(0, fy + 4.5); ctx.lineTo(w, fy + 4.5); ctx.stroke(); ctx.strokeStyle = '#7ec8ff'; ctx.beginPath(); ctx.moveTo(2, fy + 6.5); ctx.lineTo(w, fy + 6.5); ctx.stroke(); ctx.setLineDash([]); for (var ix = 6; ix < w - 4; ix += 14) { ctx.fillStyle = '#e8f6ff'; ctx.fillRect(ix, fy + 8, 2, 1 + (ix % 3)); } }   // icicles under a frosty trim
   else if (id === 'stitchworks') { ctx.strokeStyle = P.stitch; ctx.lineWidth = 1; ctx.setLineDash([3, 2]); ctx.beginPath(); ctx.moveTo(0, fy + 3.5); ctx.lineTo(w, fy + 3.5); ctx.stroke(); ctx.setLineDash([]); }
   else if (P.element && fh > 6) drawElementStitch(ctx, w, fy + Math.round(fh / 2) - 1, P.element, P.trim);
   else if (id !== 'bell' && id !== 'quilt' && id !== 'barn') for (var nx = 10; nx < w; nx += 34) { ctx.fillStyle = P.nail; ctx.fillRect(nx, fy + 4, 1, 1); }
@@ -7139,7 +7275,7 @@ function landscapeNote(){
 // The page checks version.json (never cached) on launch and whenever the app comes back to the front. If a newer build
 // is live it reloads once, unless a battle or dialog is open; then it shows a tap-to-reload bar. A sessionStorage flag
 // makes sure it never auto-reloads twice for the same build, so a stale copy can't cause a reload loop.
-var APP_VERSION = '1.2.8', APP_BUILD = 'ec9fbf1faf';
+var APP_VERSION = '1.2.9', APP_BUILD = 'e33659e397';
 function verLabel(){ return 'v' + APP_VERSION + ' \u00b7 build ' + APP_BUILD; }
 var upd = { reg:null, hadController:false, pending:null, timer:null, go:null };
 function updateSafeNow(){ return !S.activeBattle && current !== 'battle' && !rv && !$('blendAnim') && !$('modal').classList.contains('on'); }
