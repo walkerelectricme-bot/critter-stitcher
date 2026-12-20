@@ -702,6 +702,16 @@ header .back svg{width:18px;height:18px}
 #app.instb-on .alert{top:calc(56px + env(safe-area-inset-top,0px) + var(--instb-h, 0px))}
 #app.instb-on #updBar{top:calc(62px + env(safe-area-inset-top,0px) + var(--instb-h, 0px))}
 @media (prefers-reduced-motion:reduce){.instb.on{animation:none}}
+/* v1.2.9.2 "Critter Stitcher has moved" card */
+.hm-card .mv-title { margin:2px 0 4px; }
+.hm-pic { display:flex; justify-content:center; margin:2px 0 4px; }
+.hm-pic canvas { width:112px; height:112px; image-rendering:pixelated; filter:drop-shadow(0 0 10px rgba(255,176,59,.45)); }
+.hm-txt { margin:8px 0; line-height:1.45; }
+.hm-addr { display:inline-block; margin-top:4px; }
+.hm-gift { color:#ffc93c; }
+.hm-keep { font-size:12px; opacity:.85; }
+.hm-go { display:block; text-decoration:none; margin-top:12px; box-sizing:border-box; }
+.hm-later { display:block; margin:10px auto 0; background:none; border:0; color:#b9b3d6; font:inherit; font-size:14px; text-decoration:underline; padding:6px 12px; cursor:pointer; }
 /* ===== v1.2.6 responsive layout: laptops, tablets and phone landscape =====
    Loaded after style.css. Everything below sits inside media queries, so a phone held upright (narrower than 768px
    and not a short landscape screen) gets exactly the 1.2.5 layout. Layout follows the window's width and orientation
@@ -1576,6 +1586,59 @@ legs: [
 ".........nNNnNNN........",
 "......NNNNsNNNNNN.......",
 ".....nNnnNnnNnnNnn......",
+"........................"]},
+Hearthglass: {   // v1.3.0 early-tester gift family (original art): a stitched lantern. Tin-lid head (Earth), amber glass body with a
+                  // steady flame and cream running-stitch seams (Fire), short padded cloth feet (Fire). 24-column halves, mirrored like every part.
+head: [
+"......................mm",
+".....................Mmm",
+"..................sbbbbb",
+"...............sbbhhhbbb",
+".............sbbhhbbbbbb",
+"...........sbbbhbbbbbbbb",
+"..........sbbbbbbbbsbbbb",
+".......sssssssssssssssss",
+".....aaaaaaaaaaaaaaaaaaa",
+".......sbbbbbbbbbbbbbbbb",
+".......bbkkkkbbbbbbbbbbb",
+".......bkwkwkbbbbbbbbbbb",
+".......bkkkkkbbbbbbbbbbb",
+"........bbbbbbbbbbbbbbbb",
+".........sssssssssssssss",
+"....................ssss"],
+torso: [
+"................mmmmmmmm",
+"..............mMMMMMMMMM",
+"............shhhhhhhhhhh",
+"...........shhhnhhhhhhhh",
+"..........shhhhhhhhhhhha",
+"..........shhhhnhhhhhhaa",
+".........shhhhhhhhhhhaaa",
+".........shhhhhnhhhhaaaw",
+".........shhhhhhhhhhaaww",
+".........shhhhhnhhhhaaaw",
+".........shhhhhhhhhhhaaa",
+"..........shhhhnhhhhhhaa",
+"..........sbbbbbbbbbbbbb",
+"...........sbbbnbbbbbbbb",
+".............mMMMMMMMMMM",
+"................mmmmmmmm"],
+legs: [
+"..............bbbbbbbbbb",
+"............sbbbbbbbbbbb",
+"...........sbbbbbbbsssss",
+"..........sbbbbbs.......",
+"..........sbhbbbs.......",
+"..........sbhbbbs.......",
+"..........sbnbbbs.......",
+"..........sbbbbbs.......",
+"..........sbnbbbs.......",
+"..........sbbbbbs.......",
+".........sbbbbbbbs......",
+"........sbbbbbbbbbs.....",
+".......sbnbnbnbnbbbs....",
+".......sbbbbbbbbbbbs....",
+".......ssssssssssssss...",
 "........................"]}
 };
 /* ===== Critter Stitcher: game engine (pure logic, no DOM) =====
@@ -1624,7 +1687,11 @@ var FAM = {
   Rimewick:    { element:'Water', slotEl:{ head:'Earth' }, event:'coldsnap', look:'Frost snowman', stats:{hp:150,atk:32,def:34,spd:18}, pre:'Rime', suf:'wick',
                  moves:{heavy:'Belly Slam', special:'Meltwater Burst', guard:'Scarf Wrap', jab:'Snowball Toss'} },
   Needlebough: { element:'Plant', slotEl:{ head:'Shock' }, event:'coldsnap', look:'Evergreen tree', stats:{hp:150,atk:34,def:28,spd:24}, pre:'Needle', suf:'bough',
-                 moves:{heavy:'Bough Bash', special:'Ornament Burst', guard:'Wreath Wall', jab:'Needle Poke'} }
+                 moves:{heavy:'Bough Bash', special:'Ornament Burst', guard:'Wreath Wall', jab:'Needle Poke'} },
+  // v1.2.9.2: Hearthglass (Sparklid) art + palette, ONLY so the "has moved" card can draw the thank-you critter.
+  // Not in FAMILIES / EVENT_FAMILIES / ALL_FAMILIES, so it never appears in kits, the pedia or codes on the old site.
+  Hearthglass: { element:'Fire', slotEl:{ head:'Earth' }, gift:'early', look:'Stitched lantern', stats:{hp:140,atk:33,def:30,spd:26}, pre:'Hearth', suf:'glass',
+                 moves:{heavy:'Lid Clang', special:'Hearth Glow', guard:'Glass Shell', jab:'Wick Flick'} }
 };
 var EVENT_FAMILIES = ['Gobblequill','Gourdling','Rimewick','Needlebough'];
 var ALL_FAMILIES = FAMILIES.concat(EVENT_FAMILIES);   // battle codes index into this list (4 bits: room for 16)
@@ -3589,12 +3656,26 @@ function restoreBattle(s, snap){
   return b;
 }
 
+/* ---------- v1.2.9.2 early-tester claim token (minted here, read by 1.3.0+ at critterstitcher.app/play/#claim=TOKEN) ---------- */
+// Same scheme as 1.3.0: 'E1' + base64url([fmt u8 = 1][old playerId, 8 bytes][day u16][HMAC-SHA256(claim key, everything before) first 4 bytes]).
+// It carries ONLY the old player id: no critters, no collection, no other save data.
+var CLAIM_KEY = utf8('CritterStitcher/early-tester-claim/2026-v1'), CLAIM_PREFIX = 'E1';
+var NEW_GAME_URL = 'https://critterstitcher.app/play/';
+function makeClaimToken(playerId, now){
+  var id = String(playerId || ''); if (!/^[0-9a-f]{16}$/.test(id)) return null;
+  var b = [1]; for (var i = 0; i < 16; i += 2) b.push(parseInt(id.substr(i, 2), 16));
+  var d = dayStamp(now); b.push((d >>> 8) & 255, d & 255);
+  var sig = hmac(CLAIM_KEY, new Uint8Array(b)); for (var j = 0; j < 4; j++) b.push(sig[j]);
+  return CLAIM_PREFIX + b64url(new Uint8Array(b));
+}
+function claimUrl(token){ return NEW_GAME_URL + (token ? '#claim=' + token : ''); }
+
 Object.assign(CS, {
   CODE_VERSION:CODE_VERSION, podOddsText:podOddsText, makePod:makePod, CODE_TYPES:TYPES, sha256:sha256, hmac:hmac, crc16:crc16, b64url:b64url, unb64url:unb64url, utf8:utf8,
   codeUrl:codeUrl, extractCode:extractCode, decodeCode:decodeCode, previewCode:previewCode,
   makeBattleCode:makeBattleCode, makeSacrificeCode:makeSacrificeCode, makeInviteCode:makeInviteCode, makeThanksCode:makeThanksCode, makeEventCode:makeEventCode, rivalKey:rivalKey, findRival:findRival, addRival:addRival, removeRival:removeRival, rivalRewardsLeft:rivalRewardsLeft, codeRewardsLeftToday:codeRewardsLeftToday,
   redeemSacrifice:redeemSacrifice, acceptInvite:acceptInvite, redeemThanks:redeemThanks, finishCodeBattle:finishCodeBattle, isNewPlayer:isNewPlayer,
-  snapshotBattle:snapshotBattle, restoreBattle:restoreBattle
+  snapshotBattle:snapshotBattle, restoreBattle:restoreBattle, makeClaimToken:makeClaimToken, claimUrl:claimUrl, NEW_GAME_URL:NEW_GAME_URL
 });
 })(CS);
 /* =====================================================================
@@ -6960,6 +7041,7 @@ function boot(){
   }
   var hadLink = !!linkCode;
   if (linkCode) { var lc = linkCode; linkCode = null; setTimeout(function(){ handleCode(lc); }, 250); }
+  if (!hadLink && !hmDismissed() && !S.activeBattle && params.get('sheet') !== '1' && params.get('reset') !== '1' && hmOnOldSite) setTimeout(function(){ if (current !== 'battle' && !rv && !$('modal').classList.contains('on')) openHasMovedCard(); }, 500);   // v1.2.9.2
   if (CS.CFG.moveEnabled && moveCode) { var mc = moveCode; moveCode = null; setTimeout(function(){ handleMove(mc); }, 300); }
   else if (CS.CFG.moveEnabled && onOldSite && !hadLink && !movedCardShown && !S.moved && !S.activeBattle && params.get('sheet') !== '1') { movedCardShown = true; setTimeout(function(){ if (current !== 'battle' && !rv) openMovedCard(); }, 450); }
 }
@@ -7115,6 +7197,39 @@ function openFeedback(){
   };
 }
 
+
+/* ---------- v1.2.9.2: "Critter Stitcher has moved" card (old site -> 1.3 at critterstitcher.app/play/) ---------- */
+// Shown once per launch. "Not now" hides it for this session only (sessionStorage), so it comes back on the next launch.
+// The main button opens the new game with a signed #claim= link (same scheme 1.3.0+ reads) when this device has a real old
+// save (a starter was chosen). The old save is never changed or deleted here.
+var HM_SESSION_KEY = 'critterStitcher.movedCard.notNow';
+// Only on the old GitHub Pages host. Local test servers may pretend with ?moved=1 (ignored anywhere else).
+var hmOnOldSite = CS.isOldHost(location.hostname) || (isLocalHost && params.get('moved') === '1');
+function hmDismissed(){ try { return sessionStorage.getItem(HM_SESSION_KEY) === '1'; } catch (e) { return false; } }
+function hmLegacyPlayer(){ return !!(S && S.starter); }
+function hmClaimUrl(){
+  if (!hmLegacyPlayer()) return CS.NEW_GAME_URL;
+  if (!S.playerId) { S.playerId = CS.newPlayerId ? CS.newPlayerId() : S.playerId; save(); }
+  return CS.claimUrl(CS.makeClaimToken(S.playerId, Date.now()));
+}
+function hmSparklid(){ return { parts:{ head:'Hearthglass', torso:'Hearthglass', legs:'Hearthglass' }, rarity:'Rare', colors:{ shift:0, shiny:false } }; }
+function openHasMovedCard(){
+  var legacy = hmLegacyPlayer(), url = hmClaimUrl();
+  modal('<div class="moved-card hm-card" id="hasMovedCard">' +
+    '<div class="mv-title">Critter Stitcher has moved</div>' +
+    '<div class="hm-pic" id="hmPic"></div>' +
+    '<p class="note hm-txt">The new Critter Stitcher 1.3 lives at<br><span class="mv-addr hm-addr">https://critterstitcher.app/play/</span></p>' +
+    (legacy ? '<p class="note hm-txt">Move over and get <b class="hm-gift">Sparklid the Hearthglass</b>, a thank-you critter, for free.</p>' : '') +
+    (legacy ? '<p class="note hm-txt hm-keep">1.3 is a fresh start, so your critters here don\u2019t carry over. Your save on this site stays on this device.</p>'
+            : '<p class="note hm-txt hm-keep">1.3 is a fresh start.</p>') +
+    '<a class="btn block mv-go hm-go" id="hmGo" href="' + esc(url) + '">' + (legacy ? 'Move and get Sparklid' : 'Go to the new game') + '</a>' +
+    '<button class="hm-later" id="hmLater">Not now</button>' +
+    '</div>');
+  try { $('hmPic').appendChild(spriteCanvas(hmSparklid())); } catch (e) {}
+  $('hmLater').onclick = function(){ sfx.tap(); try { sessionStorage.setItem(HM_SESSION_KEY, '1'); } catch (e) {} closeModal(); };
+  $('hmGo').onclick = function(){ sfx.tap(); };
+  CSApp.lastClaimUrl = url;
+}
 /* ---------- v1.2.4 install banner (v1.2.9.1: always shown unless the game runs as an installed app) ---------- */
 // Shown unless the game is already running as an installed app (standalone / iOS home-screen), the banner was dismissed,
 // or a battle, sheet or reveal is open. Chrome shows an Install button once beforeinstallprompt fires; until then (or if
@@ -7282,7 +7397,7 @@ function landscapeNote(){
 // The page checks version.json (never cached) on launch and whenever the app comes back to the front. If a newer build
 // is live it reloads once, unless a battle or dialog is open; then it shows a tap-to-reload bar. A sessionStorage flag
 // makes sure it never auto-reloads twice for the same build, so a stale copy can't cause a reload loop.
-var APP_VERSION = '1.2.9.1', APP_BUILD = 'ea306783b7';
+var APP_VERSION = '1.2.9.2', APP_BUILD = '5a4bf5c341';
 function verLabel(){ return 'v' + APP_VERSION + ' \u00b7 build ' + APP_BUILD; }
 var upd = { reg:null, hadController:false, pending:null, timer:null, go:null };
 function updateSafeNow(){ return !S.activeBattle && current !== 'battle' && !rv && !$('blendAnim') && !$('modal').classList.contains('on'); }
@@ -7329,7 +7444,7 @@ setupInstallBanner();
 setupLandscape();
 requestAnimationFrame(loop);
 // hooks for automated screenshots/tests
-window.CSApp = { openMovedCard:openMovedCard, moveMySave:moveMySave, handleMove:handleMove, openPasteSave:openPasteSave, openCopyCode:openCopyCode, openFeedback:openFeedback, get onOldSite(){ return onOldSite; }, lastMoveUrl:null, lastMailto:null, get state(){ return S; }, set state(v){ S = v; }, save:save, go:go, boot:boot, startReveal:startReveal,
+window.CSApp = { openMovedCard:openMovedCard, openHasMovedCard:openHasMovedCard, moveMySave:moveMySave, handleMove:handleMove, openPasteSave:openPasteSave, openCopyCode:openCopyCode, openFeedback:openFeedback, get onOldSite(){ return onOldSite; }, lastMoveUrl:null, lastMailto:null, get state(){ return S; }, set state(v){ S = v; }, save:save, go:go, boot:boot, startReveal:startReveal,
   freezeReveal:function(ms){ if (rv) { rv.freezeAt = ms; if (ms >= rv.tl.out) { rv.phase = 'out'; revealFlash(); } if (ms >= rv.tl.card) { rv.phase = 'card'; showRevealCard(); } } }, hatchTimeline:function(r, rm){ return hatchTimeline({ rarity:r }, !!rm); },
   registerScreen:registerScreen, applyLandscape:applyLandscape, get landscape(){ return { on:landscapeOn(), mode:land.mode, weFullscreen:land.weFullscreen, canLock:canLockOrientation() }; }, startBattle:startBattle, openPick:openPick, openKits:openKits, get battle(){ return B; },
   startFight:startFight, openPickCode:openPickCode, openPickEvent:openPickEvent, setEventDate:function(v){ var r = setEventDate(v); if (current === 'ladder') renderLadder(); if (current === 'home') updateBadges(); return r; }, evNow:evNow, setLadderTab:function(t){ ladderTab = t; }, handleCode:handleCode, openShare:openShare, openStreak:openStreak, openGift:openGift, drawQR:drawQR,
